@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { CHARACTER_PARTS, getCharacterPartLabel, type CharacterPartId } from "./character-rig";
-import { countPartKeyframes, getPartRotation, setPartKeyframe, type PartAnimationTracks } from "./part-animation";
+import { countPartKeyframes, getPartRotation, removePartKeyframe, setPartKeyframe, type PartAnimationTracks } from "./part-animation";
 import { DAY_PERIODS, getDayPeriod, type DayPeriodId } from "./environment";
 import {
   clampCameraDepth,
@@ -463,6 +463,10 @@ export default function SceneComposer() {
     setAnimationTracks((current) => setPartKeyframe(current, selectedPart, currentTime, rotationDegrees * Math.PI / 180));
   }
 
+  function handleRemoveKeyframe() {
+    setAnimationTracks((current) => removePartKeyframe(current, selectedPart, currentTime));
+  }
+
   function handlePlayPause() {
     if (isPlaying) {
       setIsPlaying(false);
@@ -552,7 +556,10 @@ export default function SceneComposer() {
             <span className="control-label">{getCharacterPartLabel(selectedPart)} · rotação <strong>{Math.round(rotationDegrees)}°</strong></span>
             <input type="range" min="-180" max="180" step="1" value={rotationDegrees} onChange={(event) => handleRotationChange(Number(event.target.value))} aria-label="Rotação da parte selecionada" />
           </label>
-          <button type="button" className="timeline-play" onClick={handleAddKeyframe}>＋ Marcar quadro em {formatTimelineTime(currentTime)}</button>
+          <div className="keyframe-actions">
+            <button type="button" className="timeline-play" onClick={handleAddKeyframe}>＋ Marcar quadro em {formatTimelineTime(currentTime)}</button>
+            <button type="button" className="keyframe-delete" onClick={handleRemoveKeyframe} disabled={!(animationTracks[selectedPart] ?? []).some((frame) => Math.abs(frame.time - currentTime) < 0.001)}>Excluir quadro atual</button>
+          </div>
         </div>
         <div className="keyframe-tracks">
           {CHARACTER_PARTS.filter((part) => part.id !== "root").map((part) => {
