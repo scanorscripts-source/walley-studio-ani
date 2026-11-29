@@ -19,6 +19,7 @@ export default function App() {
   const [activeProject, setActiveProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isDirty, setIsDirty] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -37,12 +38,23 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isDirty) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [isDirty]);
+
   async function handleCreateProject() {
     const project = createProject();
     try {
       await saveProject(project);
       setProjects((current) => [project, ...current]);
       setActiveProject(project);
+      setIsDirty(false);
       setError("");
     } catch {
       setError("Não foi possível salvar o projeto neste dispositivo.");
@@ -55,6 +67,7 @@ export default function App() {
     try {
       await saveProject(updated);
       setActiveProject(updated);
+      setIsDirty(false);
       setProjects((current) =>
         current
           .map((project) => (project.id === updated.id ? updated : project))
@@ -80,6 +93,15 @@ export default function App() {
 
   function updateActiveProject(patch: Partial<Pick<Project, "title" | "story">>) {
     setActiveProject((current) => (current ? { ...current, ...patch } : current));
+    setIsDirty(true);
+  }
+
+  function handleBackToProjects() {
+    if (isDirty && !window.confirm("Existem alterações não salvas. Deseja descartá-las?")) {
+      return;
+    }
+    setIsDirty(false);
+    setActiveProject(null);
   }
 
   return (
@@ -94,7 +116,7 @@ export default function App() {
 
       {activeProject ? (
         <section className="workspace">
-          <button className="back-button" onClick={() => setActiveProject(null)}>
+          <button className="back-button" onClick={handleBackToProjects}>
             ← Voltar aos projetos
           </button>
           <div className="workspace-heading">
@@ -123,7 +145,7 @@ export default function App() {
           />
           <div className="editor-note">
             <span className="status-dot" />
-            Rascunho local · O planejador de cenas e o motor de animação serão adicionados nas próximas fases.
+            {isDirty ? "Alterações ainda não salvas." : "Rascunho local salvo neste dispositivo."} O planejador de cenas e o motor de animação serão adicionados nas próximas fases.
           </div>
         </section>
       ) : (
