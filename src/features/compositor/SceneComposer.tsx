@@ -341,6 +341,7 @@ export default function SceneComposer() {
         node = node.parent;
       }
       selectionRef.current?.(partId); highlightPart(partId);
+      setIsPlaying(false);
       isDragging = true; dragPointerId = event.pointerId;
       stageCanvas.setPointerCapture(event.pointerId);
       dragPlane.constant = -character.position.z;
@@ -401,6 +402,7 @@ export default function SceneComposer() {
 
   useEffect(() => {
     timelineUpdateRef.current?.(currentTime);
+    if (canvasRef.current) canvasRef.current.dataset.timelineTime = String(currentTime);
   }, [currentTime]);
 
   useEffect(() => {
@@ -447,7 +449,7 @@ export default function SceneComposer() {
     <section className="composer-panel" aria-label="Compositor de cena 2.5D">
       <div className="composer-heading">
         <div>
-          <p className="eyebrow">FASE 3 · PRIMEIRA ENTREGA</p>
+          <p className="eyebrow">FASE 4 · PERSONAGEM E AMBIENTE</p>
           <h2>Compositor 2.5D</h2>
           <p className="muted">Pré-visualização da cena com câmera ajustável e personagem animado pela timeline.</p>
         </div>
