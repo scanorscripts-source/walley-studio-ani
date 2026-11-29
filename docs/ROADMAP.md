@@ -30,7 +30,7 @@
 
 ## Fase 3 — Personagens
 - [x] Protótipo de personagem com hierarquia de partes e identificadores estáveis para cabeça, cabelo, olhos, tronco, braços, mãos e pernas.\n- [x] Seleção de partes no inspetor e seleção por clique no personagem.\n- [x] Arrastar o personagem pela área de cena, preservando o deslocamento ao percorrer a timeline.\n- [ ] Criação manual e assistida por IA.
-- [ ] Rig 2D e 3D.
+- [x] Trilhas de animação independentes por parte, com quadros-chave de rotação e interpolação linear.\n- [ ] Rig 2D e 3D.
 - [ ] Perfis de proporção e identidade persistente.
 - [ ] Biblioteca de movimentos.
 
