@@ -38,6 +38,7 @@ npm run dev
 Verificações:
 
 ```bash
+npm test -- --run
 npm run typecheck
 npm run build
 ```
