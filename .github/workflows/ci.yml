@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - "work/phase-1-foundation"
+      - "work/phase-3-timeline"
 
 permissions:
   contents: read
