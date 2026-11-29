@@ -62,7 +62,7 @@ export async function listProjects(): Promise<Project[]> {
 
     // Import any projects previously saved by the fallback while IndexedDB was unavailable.
     const fallbackProjects = readFallback();
-    const mergedById = new Map(projects.map((project) => [project.id, project]));
+    const mergedById = new Map<string, Project>(projects.map((project) => [project.id, project] as const));
     const migrationProjects: Project[] = [];
 
     fallbackProjects.forEach((fallbackProject) => {
