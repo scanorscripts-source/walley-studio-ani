@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import SceneComposer from "./features/compositor/SceneComposer";
 import {
   createProject,
   listProjects,
@@ -111,7 +112,7 @@ export default function App() {
           <span className="brand-mark">W</span>
           <span>Walley Studio <strong>Ani</strong></span>
         </a>
-        <span className="phase-label">PRÉ-ALFA · FASE 1</span>
+        <span className="phase-label">PRÉ-ALFA · FASE 2</span>
       </header>
 
       {activeProject ? (
@@ -145,8 +146,9 @@ export default function App() {
           />
           <div className="editor-note">
             <span className="status-dot" />
-            {isDirty ? "Alterações ainda não salvas." : "Rascunho local salvo neste dispositivo."} O planejador de cenas e o motor de animação serão adicionados nas próximas fases.
+            {isDirty ? "Alterações ainda não salvas." : "Rascunho local salvo neste dispositivo."}
           </div>
+          <SceneComposer />
         </section>
       ) : (
         <section className="dashboard">
