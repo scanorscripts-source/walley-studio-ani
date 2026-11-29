@@ -31,9 +31,7 @@ function addTree(scene: THREE.Scene, x: number, z: number, scale: number, color:
 function createScene(scene: THREE.Scene) {
   scene.background = new THREE.Color(0x9bc9e8);
   scene.fog = new THREE.Fog(0x9bc9e8, 10, 24);
-
-  const ambient = new THREE.HemisphereLight(0xddeeff, 0x53616d, 2.1);
-  scene.add(ambient);
+  scene.add(new THREE.HemisphereLight(0xddeeff, 0x53616d, 2.1));
 
   const sunlight = new THREE.DirectionalLight(0xffe1b2, 2.4);
   sunlight.position.set(-4, 7, 6);
@@ -125,10 +123,17 @@ function createScene(scene: THREE.Scene) {
 
 export default function SceneComposer() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cameraUpdateRef = useRef<((mode: CameraMode, depth: number) => void) | null>(null);
+  const settingsRef = useRef({
+    cameraMode: DEFAULT_SCENE_SETTINGS.cameraMode,
+    cameraDepth: DEFAULT_SCENE_SETTINGS.cameraDepth,
+    parallaxEnabled: DEFAULT_SCENE_SETTINGS.parallaxEnabled,
+  });
   const [cameraMode, setCameraMode] = useState<CameraMode>(DEFAULT_SCENE_SETTINGS.cameraMode);
   const [cameraDepth, setCameraDepth] = useState(DEFAULT_SCENE_SETTINGS.cameraDepth);
   const [parallaxEnabled, setParallaxEnabled] = useState(DEFAULT_SCENE_SETTINGS.parallaxEnabled);
   const [rendererError, setRendererError] = useState(false);
+  settingsRef.current = { cameraMode, cameraDepth, parallaxEnabled };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -156,19 +161,18 @@ export default function SceneComposer() {
     const aspect = Math.max(canvas.clientWidth, 1) / Math.max(canvas.clientHeight, 1);
     const perspectiveCamera = new THREE.PerspectiveCamera(42, aspect, 0.1, 60);
     const orthographicCamera = new THREE.OrthographicCamera(-4 * aspect, 4 * aspect, 4, -4, 0.1, 60);
-    const activeCamera = cameraMode === "perspective" ? perspectiveCamera : orthographicCamera;
+    let activeCamera: THREE.Camera = perspectiveCamera;
 
-    function updateCamera() {
-      const depth = clampCameraDepth(cameraDepth);
-      if (cameraMode === "perspective") {
-        perspectiveCamera.position.set(0, 0.15, depth);
-        perspectiveCamera.lookAt(0, -0.15, -1.2);
-      } else {
-        orthographicCamera.position.set(0, 0.15, depth);
+    function updateCamera(mode: CameraMode, requestedDepth: number) {
+      const depth = clampCameraDepth(requestedDepth);
+      activeCamera = mode === "perspective" ? perspectiveCamera : orthographicCamera;
+      activeCamera.position.set(0, 0.15, depth);
+      if (mode === "orthographic") {
         orthographicCamera.zoom = 8 / depth;
         orthographicCamera.updateProjectionMatrix();
-        orthographicCamera.lookAt(0, -0.15, -1.2);
       }
+      activeCamera.lookAt(0, -0.15, -1.2);
+      renderer.render(scene, activeCamera);
     }
 
     function render() {
@@ -188,41 +192,41 @@ export default function SceneComposer() {
       render();
     }
 
-    updateCamera();
-    const observer = typeof ResizeObserver !== "undefined"
-      ? new ResizeObserver(resize)
-      : null;
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
     observer?.observe(canvas);
     window.addEventListener("resize", resize);
-    resize();
 
     const handlePointerMove = (event: PointerEvent) => {
-      if (!parallaxEnabled) return;
+      const current = settingsRef.current;
+      if (!current.parallaxEnabled) return;
       const bounds = canvas.getBoundingClientRect();
+      if (bounds.width === 0 || bounds.height === 0) return;
       const pointerX = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
       const pointerY = -(((event.clientY - bounds.top) / bounds.height) * 2 - 1);
       const offset = getParallaxOffset(pointerX, pointerY, 8, true);
-      const targetX = offset.x * 5;
-      const targetY = offset.y * 5;
-      activeCamera.position.x = targetX;
-      activeCamera.position.y = 0.15 + targetY;
+      activeCamera.position.x = offset.x * 5;
+      activeCamera.position.y = 0.15 + offset.y * 5;
       activeCamera.lookAt(0, -0.15, -1.2);
       render();
     };
 
-    canvas.addEventListener("pointermove", handlePointerMove);
-    canvas.addEventListener("pointerleave", updateCameraAndRender);
+    const handlePointerLeave = () => {
+      const current = settingsRef.current;
+      updateCamera(current.cameraMode, current.cameraDepth);
+    };
 
-    function updateCameraAndRender() {
-      updateCamera();
-      render();
-    }
+    canvas.addEventListener("pointermove", handlePointerMove);
+    canvas.addEventListener("pointerleave", handlePointerLeave);
+    cameraUpdateRef.current = updateCamera;
+    updateCamera(settingsRef.current.cameraMode, settingsRef.current.cameraDepth);
+    resize();
 
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointermove", handlePointerMove);
-      canvas.removeEventListener("pointerleave", updateCameraAndRender);
+      canvas.removeEventListener("pointerleave", handlePointerLeave);
+      cameraUpdateRef.current = null;
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose();
@@ -232,7 +236,11 @@ export default function SceneComposer() {
       });
       renderer.dispose();
     };
-  }, [cameraMode, cameraDepth, parallaxEnabled]);
+  }, []);
+
+  useEffect(() => {
+    cameraUpdateRef.current?.(cameraMode, cameraDepth);
+  }, [cameraMode, cameraDepth]);
 
   return (
     <section className="composer-panel" aria-label="Compositor de cena 2.5D">
