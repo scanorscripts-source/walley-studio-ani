@@ -186,7 +186,7 @@ export default function SceneComposer() {
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [rendererError, setRendererError] = useState(false);
-  const [selectedPart, setSelectedPart] = useState<CharacterPartId>("root");
+  const [selectedPart, setSelectedPart] = useState<CharacterPartId>("head");
   const [dayPeriod, setDayPeriod] = useState<DayPeriodId>("morning");
   const [animationTracks, setAnimationTracks] = useState<PartAnimationTracks>({});
   const [rotationDegrees, setRotationDegrees] = useState(0);
@@ -424,7 +424,11 @@ export default function SceneComposer() {
   useEffect(() => {
     timelineUpdateRef.current?.(currentTime);
     if (canvasRef.current) canvasRef.current.dataset.timelineTime = String(currentTime);
-  }, [currentTime]);
+  }, [currentTime, animationTracks]);
+
+  useEffect(() => {
+    setRotationDegrees(getPartRotation(animationTracks, selectedPart, currentTime) * 180 / Math.PI);
+  }, [selectedPart, currentTime, animationTracks]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -450,7 +454,16 @@ export default function SceneComposer() {
     return () => window.cancelAnimationFrame(frameId);
   }, [isPlaying]);
 
-  function handleRotationChange(value: number) {\n    setRotationDegrees(value);\n    partRotationUpdateRef.current?.(selectedPart, value * Math.PI / 180);\n  }\n\n  function handleAddKeyframe() {\n    setAnimationTracks((current) => setPartKeyframe(current, selectedPart, currentTime, rotationDegrees * Math.PI / 180));\n  }\n\n  function handlePlayPause() {
+  function handleRotationChange(value: number) {
+    setRotationDegrees(value);
+    partRotationUpdateRef.current?.(selectedPart, value * Math.PI / 180);
+  }
+
+  function handleAddKeyframe() {
+    setAnimationTracks((current) => setPartKeyframe(current, selectedPart, currentTime, rotationDegrees * Math.PI / 180));
+  }
+
+  function handlePlayPause() {
     if (isPlaying) {
       setIsPlaying(false);
       return;
