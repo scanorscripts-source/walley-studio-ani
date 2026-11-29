@@ -11,16 +11,19 @@
 - [x] Criar e abrir projetos.
 - [x] Persistir projetos localmente com IndexedDB e fallback local.
 - [x] Criar editor inicial de título e história.
-- [ ] Executar typecheck/build em ambiente Node.
+- [x] Executar typecheck/build e testes no CI do GitHub.
 - [ ] Validar visualmente em Android e desktop.
-- [ ] Adicionar testes automatizados de armazenamento e fluxo principal.
+- [x] Adicionar testes automatizados para persistência e configuração de cena.
 
 **Aceite:** usuário cria projeto, escreve uma história, salva, atualiza a página e reabre o conteúdo; layout utilizável em telas pequenas.
 
 ## Fase 2 — Motor 2.5D
-- [ ] Cena com camadas 2D e objetos 3D.
-- [ ] Câmera, profundidade, parallax, luz e sombra.
-- [ ] Timeline e pré-visualização adaptativa.
+- [x] Criar protótipo Three.js com camadas de cenário e personagem 3D procedural.
+- [x] Implementar câmera perspectiva/ortográfica e controle limitado de profundidade.
+- [x] Implementar parallax opcional, iluminação e resize responsivo.
+- [x] Definir testes unitários para limites de câmera e cálculo de parallax.
+- [ ] Validar visualmente em Android e desktop.
+- [ ] Implementar timeline e pré-visualização adaptativa.
 
 ## Fase 3 — Personagens
 - [ ] Criação manual e assistida por IA.
