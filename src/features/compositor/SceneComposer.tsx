@@ -136,13 +136,14 @@ export default function SceneComposer() {
   settingsRef.current = { cameraMode, cameraDepth, parallaxEnabled };
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const stageCanvas = canvasRef.current;
+    if (!stageCanvas) return;
+    const stageCanvas: HTMLCanvasElement = canvas;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        canvas,
+        stageCanvas,
         antialias: window.devicePixelRatio < 2,
         alpha: false,
         powerPreference: "low-power",
@@ -158,7 +159,7 @@ export default function SceneComposer() {
     const scene = new THREE.Scene();
     createScene(scene);
 
-    const aspect = Math.max(canvas.clientWidth, 1) / Math.max(canvas.clientHeight, 1);
+    const aspect = Math.max(stageCanvas.clientWidth, 1) / Math.max(stageCanvas.clientHeight, 1);
     const perspectiveCamera = new THREE.PerspectiveCamera(42, aspect, 0.1, 60);
     const orthographicCamera = new THREE.OrthographicCamera(-4 * aspect, 4 * aspect, 4, -4, 0.1, 60);
     let activeCamera: THREE.Camera = perspectiveCamera;
@@ -180,8 +181,8 @@ export default function SceneComposer() {
     }
 
     function resize() {
-      const width = Math.max(canvas.clientWidth, 1);
-      const height = Math.max(canvas.clientHeight, 1);
+      const width = Math.max(stageCanvas.clientWidth, 1);
+      const height = Math.max(stageCanvas.clientHeight, 1);
       const nextAspect = width / height;
       renderer.setSize(width, height, false);
       perspectiveCamera.aspect = nextAspect;
@@ -193,13 +194,13 @@ export default function SceneComposer() {
     }
 
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
-    observer?.observe(canvas);
+    observer?.observe(stageCanvas);
     window.addEventListener("resize", resize);
 
     const handlePointerMove = (event: PointerEvent) => {
       const current = settingsRef.current;
       if (!current.parallaxEnabled) return;
-      const bounds = canvas.getBoundingClientRect();
+      const bounds = stageCanvas.getBoundingClientRect();
       if (bounds.width === 0 || bounds.height === 0) return;
       const pointerX = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
       const pointerY = -(((event.clientY - bounds.top) / bounds.height) * 2 - 1);
@@ -215,8 +216,8 @@ export default function SceneComposer() {
       updateCamera(current.cameraMode, current.cameraDepth);
     };
 
-    canvas.addEventListener("pointermove", handlePointerMove);
-    canvas.addEventListener("pointerleave", handlePointerLeave);
+    stageCanvas.addEventListener("pointermove", handlePointerMove);
+    stageCanvas.addEventListener("pointerleave", handlePointerLeave);
     cameraUpdateRef.current = updateCamera;
     updateCamera(settingsRef.current.cameraMode, settingsRef.current.cameraDepth);
     resize();
@@ -224,8 +225,8 @@ export default function SceneComposer() {
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", resize);
-      canvas.removeEventListener("pointermove", handlePointerMove);
-      canvas.removeEventListener("pointerleave", handlePointerLeave);
+      stageCanvas.removeEventListener("pointermove", handlePointerMove);
+      stageCanvas.removeEventListener("pointerleave", handlePointerLeave);
       cameraUpdateRef.current = null;
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
