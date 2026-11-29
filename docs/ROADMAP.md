@@ -29,13 +29,13 @@
 - [ ] Implementar trilhas editáveis, múltiplos clipes e pré-visualização adaptativa.
 
 ## Fase 3 — Personagens
-- [ ] Criação manual e assistida por IA.
+- [x] Protótipo de personagem com hierarquia de partes e identificadores estáveis para cabeça, cabelo, olhos, tronco, braços, mãos e pernas.\n- [x] Seleção de partes no inspetor e seleção por clique no personagem.\n- [x] Arrastar o personagem pela área de cena, preservando o deslocamento ao percorrer a timeline.\n- [ ] Criação manual e assistida por IA.
 - [ ] Rig 2D e 3D.
 - [ ] Perfis de proporção e identidade persistente.
 - [ ] Biblioteca de movimentos.
 
 ## Fase 4 — Cenários
-- [ ] Catálogo e filtros.
+- [x] Predefinições visuais de ambiente para manhã, tarde, pôr do sol e noite, com ajuste de céu, névoa, terreno e iluminação.\n- [ ] Catálogo e filtros.
 - [ ] Ativos com metadados, pontos de posicionamento e licença.
 - [ ] Expansão até 100+ cenários.
 
