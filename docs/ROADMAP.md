@@ -32,7 +32,8 @@
 - [x] Protótipo de personagem com hierarquia de partes e identificadores estáveis para cabeça, cabelo, olhos, tronco, braços, mãos e pernas.
 - [x] Seleção de partes no inspetor e seleção por clique no personagem.
 - [x] Arrastar o personagem pela área de cena, preservando o deslocamento ao percorrer a timeline.\n- [ ] Criação manual e assistida por IA.
-- [x] Trilhas de animação independentes por parte, com quadros-chave de rotação e interpolação linear.\n- [ ] Rig 2D e 3D.
+- [x] Trilhas de animação independentes por parte, com quadros-chave de rotação e interpolação linear.
+- [x] Persistência dos quadros-chave dentro do projeto (IndexedDB com fallback local).\n- [ ] Rig 2D e 3D.
 - [ ] Perfis de proporção e identidade persistente.
 - [ ] Biblioteca de movimentos.
 
