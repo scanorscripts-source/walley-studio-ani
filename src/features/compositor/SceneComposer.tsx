@@ -136,14 +136,14 @@ export default function SceneComposer() {
   settingsRef.current = { cameraMode, cameraDepth, parallaxEnabled };
 
   useEffect(() => {
-    const stageCanvas = canvasRef.current;
-    if (!stageCanvas) return;
-    const stageCanvas: HTMLCanvasElement = canvas;
+    const canvasElement = canvasRef.current;
+    if (!canvasElement) return;
+    const stageCanvas: HTMLCanvasElement = canvasElement;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        stageCanvas,
+        canvas: stageCanvas,
         antialias: window.devicePixelRatio < 2,
         alpha: false,
         powerPreference: "low-power",
