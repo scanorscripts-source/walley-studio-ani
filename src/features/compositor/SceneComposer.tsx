@@ -261,8 +261,8 @@ export default function SceneComposer() {
 
     function updateTimeline(time: number) {
       const pose = getCharacterPose(time);
-      character.position.x = pose.x;
-      character.position.y = -0.55 + pose.y;
+      character.position.x = pose.x + dragOffset.x;
+      character.position.y = -0.55 + pose.y + dragOffset.y;
       character.rotation.z = pose.rotation;
       render();
     }
@@ -298,6 +298,21 @@ export default function SceneComposer() {
     window.addEventListener("resize", resize);
 
     const handlePointerMove = (event: PointerEvent) => {
+      if (isDragging) {
+        const bounds = stageCanvas.getBoundingClientRect();
+        if (bounds.width > 0 && bounds.height > 0) {
+          pointerNdc.set(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -(((event.clientY - bounds.top) / bounds.height) * 2 - 1));
+          raycaster.setFromCamera(pointerNdc, activeCamera);
+          if (raycaster.ray.intersectPlane(dragPlane, dragPoint)) {
+            const pose = getCharacterPose(Number(stageCanvas.dataset.timelineTime ?? 0));
+            character.position.x = dragPoint.x - dragGrabOffset.x;
+            character.position.y = dragPoint.y - dragGrabOffset.y;
+            dragOffset.set(character.position.x - pose.x, character.position.y - (-0.55 + pose.y));
+            render();
+          }
+        }
+        return;
+      }
       const current = settingsRef.current;
       if (!current.parallaxEnabled) return;
       const bounds = stageCanvas.getBoundingClientRect();
