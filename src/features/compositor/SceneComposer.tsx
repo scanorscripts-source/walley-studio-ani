@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { CHARACTER_PARTS, type CharacterPartId } from "./character-rig";
+import { CHARACTER_PARTS, getCharacterPartLabel, type CharacterPartId } from "./character-rig";
+import { countPartKeyframes, getPartRotation, setPartKeyframe, type PartAnimationTracks } from "./part-animation";
 import { DAY_PERIODS, getDayPeriod, type DayPeriodId } from "./environment";
 import {
   clampCameraDepth,
@@ -171,6 +172,7 @@ export default function SceneComposer() {
   const timelineUpdateRef = useRef<((time: number) => void) | null>(null);
   const selectionRef = useRef<((part: CharacterPartId | null) => void) | null>(null);
   const environmentUpdateRef = useRef<((period: DayPeriodId) => void) | null>(null);
+  const partRotationUpdateRef = useRef<((partId: CharacterPartId, rotation: number) => void) | null>(null);
   const settingsRef = useRef({
     cameraMode: DEFAULT_SCENE_SETTINGS.cameraMode,
     cameraDepth: DEFAULT_SCENE_SETTINGS.cameraDepth,
@@ -184,6 +186,10 @@ export default function SceneComposer() {
   const [rendererError, setRendererError] = useState(false);
   const [selectedPart, setSelectedPart] = useState<CharacterPartId>("root");
   const [dayPeriod, setDayPeriod] = useState<DayPeriodId>("morning");
+  const [animationTracks, setAnimationTracks] = useState<PartAnimationTracks>({});
+  const [rotationDegrees, setRotationDegrees] = useState(0);
+  const animationTracksRef = useRef<PartAnimationTracks>(animationTracks);
+  animationTracksRef.current = animationTracks;
   settingsRef.current = { cameraMode, cameraDepth, parallaxEnabled };
 
   useEffect(() => {
@@ -210,6 +216,11 @@ export default function SceneComposer() {
     const scene = new THREE.Scene();
     const rig = createScene(scene);
     const { character } = rig;
+    const partObjects = new Map<CharacterPartId, THREE.Object3D>();
+    character.traverse((object) => {
+      const id = object.userData.partId as CharacterPartId | undefined;
+      if (id) partObjects.set(id, object);
+    });
     const dragOffset = new THREE.Vector2();
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
@@ -264,6 +275,9 @@ export default function SceneComposer() {
       character.position.x = pose.x + dragOffset.x;
       character.position.y = -0.55 + pose.y + dragOffset.y;
       character.rotation.z = pose.rotation;
+      for (const [partId, object] of partObjects) {
+        object.rotation.z = getPartRotation(animationTracksRef.current, partId, time);
+      }
       render();
     }
 
@@ -365,6 +379,10 @@ export default function SceneComposer() {
     stageCanvas.addEventListener("pointercancel", handlePointerUp);
     stageCanvas.addEventListener("pointermove", handlePointerMove);
     stageCanvas.addEventListener("pointerleave", handlePointerLeave);
+    partRotationUpdateRef.current = (partId, rotation) => {
+      const object = partObjects.get(partId);
+      if (object) { object.rotation.z = rotation; render(); }
+    };
     cameraUpdateRef.current = updateCamera;
     timelineUpdateRef.current = updateTimeline;
     selectionRef.current = (partId) => { setSelectedPart(partId ?? "root"); highlightPart(partId); };
@@ -385,6 +403,7 @@ export default function SceneComposer() {
       timelineUpdateRef.current = null;
       selectionRef.current = null;
       environmentUpdateRef.current = null;
+      partRotationUpdateRef.current = null;
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose();
@@ -429,7 +448,7 @@ export default function SceneComposer() {
     return () => window.cancelAnimationFrame(frameId);
   }, [isPlaying]);
 
-  function handlePlayPause() {
+  function handleRotationChange(value: number) {\n    setRotationDegrees(value);\n    partRotationUpdateRef.current?.(selectedPart, value * Math.PI / 180);\n  }\n\n  function handleAddKeyframe() {\n    setAnimationTracks((current) => setPartKeyframe(current, selectedPart, currentTime, rotationDegrees * Math.PI / 180));\n  }\n\n  function handlePlayPause() {
     if (isPlaying) {
       setIsPlaying(false);
       return;
@@ -506,6 +525,33 @@ export default function SceneComposer() {
           </div>
         </div>
         <p className="timeline-hint">Arraste o controle para percorrer a cena ou reproduza para ver o personagem atravessar o cenário.</p>
+      </section>
+
+      <section className="keyframe-panel" aria-label="Animação por partes do personagem">
+        <div className="rig-heading">
+          <div><p className="eyebrow">ANIMAÇÃO POR PARTES</p><h3>Quadros-chave</h3></div>
+          <span className="rig-selected">{countPartKeyframes(animationTracks)} keyframes</span>
+        </div>
+        <div className="keyframe-editor">
+          <label className="depth-control">
+            <span className="control-label">{getCharacterPartLabel(selectedPart)} · rotação <strong>{Math.round(rotationDegrees)}°</strong></span>
+            <input type="range" min="-180" max="180" step="1" value={rotationDegrees} onChange={(event) => handleRotationChange(Number(event.target.value))} aria-label="Rotação da parte selecionada" />
+          </label>
+          <button type="button" className="timeline-play" onClick={handleAddKeyframe}>＋ Marcar quadro em {formatTimelineTime(currentTime)}</button>
+        </div>
+        <div className="keyframe-tracks">
+          {CHARACTER_PARTS.filter((part) => part.id !== "root").map((part) => {
+            const frames = animationTracks[part.id] ?? [];
+            return <div className="keyframe-track" key={part.id}>
+              <button type="button" className={selectedPart === part.id ? "keyframe-track-name is-selected" : "keyframe-track-name"} onClick={() => setSelectedPart(part.id)}>{part.label}</button>
+              <div className="keyframe-track-lane" aria-label={`Trilha de ${part.label}, ${frames.length} quadros-chave`}>
+                {frames.map((frame) => <button key={frame.time} type="button" className="keyframe-diamond" style={{ left: `${(frame.time / DEFAULT_TIMELINE_DURATION) * 100}%` }} title={`${formatTimelineTime(frame.time)} · ${Math.round(frame.rotation * 180 / Math.PI)} graus`} aria-label={`Selecionar quadro em ${formatTimelineTime(frame.time)}`} onClick={() => handleScrub(frame.time)} />)}
+                <span className="timeline-playhead" style={{ left: `${(currentTime / DEFAULT_TIMELINE_DURATION) * 100}%` }} />
+              </div>
+            </div>;
+          })}
+        </div>
+        <p className="timeline-hint">Selecione uma parte, ajuste a rotação e marque um quadro. Ao criar outro quadro em um tempo diferente, a rotação é interpolada suavemente durante a reprodução.</p>
       </section>
 
       <section className="rig-panel" aria-label="Hierarquia do personagem">
