@@ -62,15 +62,24 @@ export async function listProjects(): Promise<Project[]> {
 
     // Import any projects previously saved by the fallback while IndexedDB was unavailable.
     const fallbackProjects = readFallback();
-    const knownIds = new Set(projects.map((project) => project.id));
-    const missingProjects = fallbackProjects.filter((project) => !knownIds.has(project.id));
-    if (missingProjects.length > 0) {
+    const mergedById = new Map(projects.map((project) => [project.id, project]));
+    const migrationProjects: Project[] = [];
+
+    fallbackProjects.forEach((fallbackProject) => {
+      const currentProject = mergedById.get(fallbackProject.id);
+      if (!currentProject || fallbackProject.updatedAt > currentProject.updatedAt) {
+        mergedById.set(fallbackProject.id, fallbackProject);
+        migrationProjects.push(fallbackProject);
+      }
+    });
+
+    if (migrationProjects.length > 0) {
       try {
         const migrationDatabase = await openDatabase();
         await new Promise<void>((resolve, reject) => {
           const transaction = migrationDatabase.transaction(STORE_NAME, "readwrite");
           const store = transaction.objectStore(STORE_NAME);
-          missingProjects.forEach((project) => store.put(project));
+          migrationProjects.forEach((project) => store.put(project));
           transaction.oncomplete = () => resolve();
           transaction.onerror = () => reject(transaction.error);
           transaction.onabort = () => reject(transaction.error ?? new Error("Migração local cancelada."));
@@ -85,7 +94,8 @@ export async function listProjects(): Promise<Project[]> {
         // Return the merged list even if the migration cannot be persisted yet.
       }
     }
-    return [...projects, ...missingProjects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+    return Array.from(mergedById.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   } catch {
     return readFallback().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
