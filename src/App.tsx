@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import SceneComposer from "./features/compositor/SceneComposer";
+import type { PartAnimationTracks } from "./features/compositor/part-animation";
 import {
   createProject,
   listProjects,
@@ -92,7 +93,7 @@ export default function App() {
     }
   }
 
-  function updateActiveProject(patch: Partial<Pick<Project, "title" | "story">>) {
+  function updateActiveProject(patch: Partial<Pick<Project, "title" | "story" | "animationTracks">>) {
     setActiveProject((current) => (current ? { ...current, ...patch } : current));
     setIsDirty(true);
   }
@@ -148,7 +149,11 @@ export default function App() {
             <span className="status-dot" />
             {isDirty ? "Alterações ainda não salvas." : "Rascunho local salvo neste dispositivo."}
           </div>
-          <SceneComposer />
+          <SceneComposer
+            key={activeProject.id}
+            initialAnimationTracks={activeProject.animationTracks ?? {}}
+            onAnimationTracksChange={(animationTracks) => updateActiveProject({ animationTracks })}
+          />
         </section>
       ) : (
         <section className="dashboard">
