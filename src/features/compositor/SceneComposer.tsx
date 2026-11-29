@@ -131,15 +131,16 @@ function createScene(scene: THREE.Scene): SceneRig {
     const armGroup = new THREE.Group();
     armGroup.name = `arm-${sideName}`;
     armGroup.userData.partId = armGroup.name;
+    armGroup.position.set(side * 0.31, 0.35, 0);
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.35, 3, 8), armMaterial);
-    arm.position.set(side * 0.39, 0.08, 0);
+    arm.position.set(side * 0.08, -0.27, 0);
     arm.rotation.z = side * -0.32;
     armGroup.add(arm);
     const handGroup = new THREE.Group();
     handGroup.name = `hand-${sideName}`;
     handGroup.userData.partId = handGroup.name;
+    handGroup.position.set(side * 0.015, -0.5, 0);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), armMaterial);
-    hand.position.set(side * 0.015, -0.23, 0);
     handGroup.add(hand);
     armGroup.add(handGroup);
     character.add(armGroup);
@@ -149,8 +150,9 @@ function createScene(scene: THREE.Scene): SceneRig {
     const legGroup = new THREE.Group();
     legGroup.name = side < 0 ? "leg-left" : "leg-right";
     legGroup.userData.partId = legGroup.name;
+    legGroup.position.set(side * 0.16, -0.22, 0);
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.35, 3, 8), legMaterial);
-    leg.position.set(side * 0.16, -0.48, 0);
+    leg.position.set(0, -0.25, 0);
     legGroup.add(leg);
     character.add(legGroup);
   }
@@ -219,7 +221,7 @@ export default function SceneComposer() {
     const partObjects = new Map<CharacterPartId, THREE.Object3D>();
     character.traverse((object) => {
       const id = object.userData.partId as CharacterPartId | undefined;
-      if (id) partObjects.set(id, object);
+      if (id && id !== "root") partObjects.set(id, object);
     });
     const dragOffset = new THREE.Vector2();
     const raycaster = new THREE.Raycaster();
