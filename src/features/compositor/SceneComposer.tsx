@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { CHARACTER_PARTS, type CharacterPartId } from "./character-rig";
+import { DAY_PERIODS, getDayPeriod, type DayPeriodId } from "./environment";
 import {
   clampCameraDepth,
   DEFAULT_SCENE_SETTINGS,
@@ -34,10 +36,13 @@ function addTree(scene: THREE.Scene, x: number, z: number, scale: number, color:
   scene.add(tree);
 }
 
-function createScene(scene: THREE.Scene): THREE.Group {
+type SceneRig = { character: THREE.Group; hemisphere: THREE.HemisphereLight; sunlight: THREE.DirectionalLight; sun: THREE.Mesh; moon: THREE.Mesh; ground: THREE.Mesh };
+
+function createScene(scene: THREE.Scene): SceneRig {
   scene.background = new THREE.Color(0x9bc9e8);
   scene.fog = new THREE.Fog(0x9bc9e8, 10, 24);
-  scene.add(new THREE.HemisphereLight(0xddeeff, 0x53616d, 2.1));
+  const hemisphere = new THREE.HemisphereLight(0xddeeff, 0x53616d, 2.1);
+  scene.add(hemisphere);
 
   const sunlight = new THREE.DirectionalLight(0xffe1b2, 2.4);
   sunlight.position.set(-4, 7, 6);
@@ -73,48 +78,80 @@ function createScene(scene: THREE.Scene): THREE.Group {
   );
   sun.position.set(3.2, 2.5, -5.5);
   scene.add(sun);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 16), new THREE.MeshBasicMaterial({ color: 0xdce7ff }));
+  moon.position.set(-3.1, 2.1, -5.2);
+  moon.visible = false;
+  scene.add(moon);
 
   addTree(scene, -3.2, -1.8, 1.15, 0x477d62);
   addTree(scene, -2.4, -1.7, 0.78, 0x5d946c);
   addTree(scene, 3.2, -1.5, 1.05, 0x477d62);
 
   const character = new THREE.Group();
+  character.name = "character-root";
+  character.userData.partId = "root";
   character.position.set(0, -0.55, 0.45);
 
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.34, 0.62, 4, 10),
-    new THREE.MeshStandardMaterial({ color: 0x806bce, roughness: 0.72 }),
-  );
+  const torso = new THREE.Group();
+  torso.name = "torso";
+  torso.userData.partId = "torso";
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.62, 4, 10), new THREE.MeshStandardMaterial({ color: 0x806bce, roughness: 0.72 }));
   body.position.y = 0.05;
-  character.add(body);
+  torso.add(body);
+  character.add(torso);
 
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 24, 18),
-    new THREE.MeshStandardMaterial({ color: 0xf0bd98, roughness: 0.8 }),
-  );
-  head.position.y = 0.72;
-  character.add(head);
-
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.325, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
-    new THREE.MeshStandardMaterial({ color: 0x3c3445, roughness: 1 }),
-  );
-  hair.position.y = 0.79;
-  character.add(hair);
-
+  const headGroup = new THREE.Group();
+  headGroup.name = "head";
+  headGroup.userData.partId = "head";
+  headGroup.position.y = 0.72;
+  headGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 18), new THREE.MeshStandardMaterial({ color: 0xf0bd98, roughness: 0.8 })));
+  const hairGroup = new THREE.Group();
+  hairGroup.name = "hair";
+  hairGroup.userData.partId = "hair";
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.325, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.MeshStandardMaterial({ color: 0x3c3445, roughness: 1 }));
+  hair.position.y = 0.07;
+  hairGroup.add(hair);
+  headGroup.add(hairGroup);
   const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0x252638 });
-  for (const eyeX of [-0.11, 0.11]) {
+  for (const [index, eyeX] of [-0.11, 0.11].entries()) {
+    const eyeGroup = new THREE.Group();
+    eyeGroup.name = index === 0 ? "eye-left" : "eye-right";
+    eyeGroup.userData.partId = eyeGroup.name;
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), eyeMaterial);
-    eye.position.set(eyeX, 0.73, 0.285);
-    character.add(eye);
+    eye.position.set(eyeX, 0.01, 0.285);
+    eyeGroup.add(eye);
+    headGroup.add(eyeGroup);
   }
+  character.add(headGroup);
 
   const armMaterial = new THREE.MeshStandardMaterial({ color: 0xf0bd98, roughness: 0.8 });
   for (const side of [-1, 1]) {
+    const sideName = side < 0 ? "left" : "right";
+    const armGroup = new THREE.Group();
+    armGroup.name = `arm-${sideName}`;
+    armGroup.userData.partId = armGroup.name;
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.35, 3, 8), armMaterial);
     arm.position.set(side * 0.39, 0.08, 0);
     arm.rotation.z = side * -0.32;
-    character.add(arm);
+    armGroup.add(arm);
+    const handGroup = new THREE.Group();
+    handGroup.name = `hand-${sideName}`;
+    handGroup.userData.partId = handGroup.name;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), armMaterial);
+    hand.position.set(side * 0.015, -0.23, 0);
+    handGroup.add(hand);
+    armGroup.add(handGroup);
+    character.add(armGroup);
+  }
+  const legMaterial = new THREE.MeshStandardMaterial({ color: 0x354b78, roughness: 0.85 });
+  for (const side of [-1, 1]) {
+    const legGroup = new THREE.Group();
+    legGroup.name = side < 0 ? "leg-left" : "leg-right";
+    legGroup.userData.partId = legGroup.name;
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.35, 3, 8), legMaterial);
+    leg.position.set(side * 0.16, -0.48, 0);
+    legGroup.add(leg);
+    character.add(legGroup);
   }
 
   const shadow = new THREE.Mesh(
@@ -125,13 +162,15 @@ function createScene(scene: THREE.Scene): THREE.Group {
   shadow.position.set(0, -0.96, 0.45);
   scene.add(shadow);
   scene.add(character);
-  return character;
+  return { character, hemisphere, sunlight, sun, moon, ground };
 }
 
 export default function SceneComposer() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cameraUpdateRef = useRef<((mode: CameraMode, depth: number) => void) | null>(null);
   const timelineUpdateRef = useRef<((time: number) => void) | null>(null);
+  const selectionRef = useRef<((part: CharacterPartId | null) => void) | null>(null);
+  const environmentUpdateRef = useRef<((period: DayPeriodId) => void) | null>(null);
   const settingsRef = useRef({
     cameraMode: DEFAULT_SCENE_SETTINGS.cameraMode,
     cameraDepth: DEFAULT_SCENE_SETTINGS.cameraDepth,
@@ -143,6 +182,8 @@ export default function SceneComposer() {
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [rendererError, setRendererError] = useState(false);
+  const [selectedPart, setSelectedPart] = useState<CharacterPartId>("root");
+  const [dayPeriod, setDayPeriod] = useState<DayPeriodId>("morning");
   settingsRef.current = { cameraMode, cameraDepth, parallaxEnabled };
 
   useEffect(() => {
@@ -167,7 +208,35 @@ export default function SceneComposer() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
-    const character = createScene(scene);
+    const rig = createScene(scene);
+    const { character } = rig;
+    const dragOffset = new THREE.Vector2();
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -character.position.z);
+    const dragPoint = new THREE.Vector3();
+    let isDragging = false;
+    let dragPointerId: number | null = null;
+    let highlightedObject: THREE.Object3D | null = null;
+    const originalEmissive = new Map<THREE.MeshStandardMaterial, THREE.Color>();
+
+    function highlightPart(partId: CharacterPartId | null) {
+      const apply = (root: THREE.Object3D, active: boolean) => root.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach((material) => {
+          if (!(material instanceof THREE.MeshStandardMaterial)) return;
+          if (!originalEmissive.has(material)) originalEmissive.set(material, material.emissive.clone());
+          if (active) { material.emissive.setHex(0x42bde0); material.emissiveIntensity = 0.55; }
+          else { material.emissive.copy(originalEmissive.get(material)!); material.emissiveIntensity = 1; }
+        });
+      });
+      if (highlightedObject) apply(highlightedObject, false);
+      highlightedObject = null;
+      if (!partId) return;
+      character.traverse((object) => { if (object.name === partId) highlightedObject = object; });
+      if (highlightedObject) apply(highlightedObject, true);
+    }
     const aspect = Math.max(stageCanvas.clientWidth, 1) / Math.max(stageCanvas.clientHeight, 1);
     const perspectiveCamera = new THREE.PerspectiveCamera(42, aspect, 0.1, 60);
     const orthographicCamera = new THREE.OrthographicCamera(-4 * aspect, 4 * aspect, 4, -4, 0.1, 60);
@@ -197,7 +266,7 @@ export default function SceneComposer() {
       render();
     }
 
-    function resize() {
+    function updateEnvironment(periodId: DayPeriodId) {\n      const period = getDayPeriod(periodId);\n      scene.background = new THREE.Color(period.sky);\n      if (scene.fog instanceof THREE.Fog) scene.fog.color.setHex(period.fog);\n      if (rig.ground.material instanceof THREE.MeshStandardMaterial) rig.ground.material.color.setHex(period.ground);\n      rig.hemisphere.intensity = period.ambient;\n      rig.sunlight.intensity = period.sun;\n      rig.sunlight.color.setHex(period.sunColor);\n      rig.sun.visible = period.sunVisible;\n      rig.moon.visible = period.moonVisible;\n      render();\n    }\n\n    function resize() {
       const width = Math.max(stageCanvas.clientWidth, 1);
       const height = Math.max(stageCanvas.clientHeight, 1);
       const nextAspect = width / height;
@@ -228,15 +297,15 @@ export default function SceneComposer() {
       render();
     };
 
-    const handlePointerLeave = () => {
+    const handlePointerDown = (event: PointerEvent) => {\n      if (event.button !== 0) return;\n      const bounds = stageCanvas.getBoundingClientRect();\n      if (!bounds.width || !bounds.height) return;\n      pointerNdc.set(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -(((event.clientY - bounds.top) / bounds.height) * 2 - 1));\n      raycaster.setFromCamera(pointerNdc, activeCamera);\n      const hit = raycaster.intersectObject(character, true)[0];\n      if (!hit) { highlightPart(null); selectionRef.current?.(null); return; }\n      let node: THREE.Object3D | null = hit.object;\n      let partId: CharacterPartId = "root";\n      while (node && node !== character) {\n        if (typeof node.userData.partId === "string") { partId = node.userData.partId as CharacterPartId; break; }\n        node = node.parent;\n      }\n      selectionRef.current?.(partId); highlightPart(partId);\n      isDragging = true; dragPointerId = event.pointerId;\n      stageCanvas.setPointerCapture(event.pointerId);\n      dragPlane.constant = -character.position.z;\n    };\n    const handlePointerUp = (event: PointerEvent) => {\n      if (dragPointerId !== event.pointerId) return;\n      isDragging = false;\n      if (stageCanvas.hasPointerCapture(event.pointerId)) stageCanvas.releasePointerCapture(event.pointerId);\n      dragPointerId = null;\n    };\n\n    const handlePointerLeave = () => {\n      if (isDragging) return;
       const current = settingsRef.current;
       updateCamera(current.cameraMode, current.cameraDepth);
     };
 
-    stageCanvas.addEventListener("pointermove", handlePointerMove);
+    stageCanvas.addEventListener("pointerdown", handlePointerDown);\n    stageCanvas.addEventListener("pointerup", handlePointerUp);\n    stageCanvas.addEventListener("pointercancel", handlePointerUp);\n    stageCanvas.addEventListener("pointermove", handlePointerMove);
     stageCanvas.addEventListener("pointerleave", handlePointerLeave);
     cameraUpdateRef.current = updateCamera;
-    timelineUpdateRef.current = updateTimeline;
+    timelineUpdateRef.current = updateTimeline;\n    selectionRef.current = (partId) => setSelectedPart(partId ?? "root");\n    environmentUpdateRef.current = updateEnvironment;
     updateCamera(settingsRef.current.cameraMode, settingsRef.current.cameraDepth);
     updateTimeline(0);
     resize();
@@ -244,10 +313,10 @@ export default function SceneComposer() {
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", resize);
-      stageCanvas.removeEventListener("pointermove", handlePointerMove);
+      stageCanvas.removeEventListener("pointerdown", handlePointerDown);\n      stageCanvas.removeEventListener("pointerup", handlePointerUp);\n      stageCanvas.removeEventListener("pointercancel", handlePointerUp);\n      stageCanvas.removeEventListener("pointermove", handlePointerMove);
       stageCanvas.removeEventListener("pointerleave", handlePointerLeave);
       cameraUpdateRef.current = null;
-      timelineUpdateRef.current = null;
+      timelineUpdateRef.current = null;\n      selectionRef.current = null;\n      environmentUpdateRef.current = null;
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose();
@@ -329,7 +398,7 @@ export default function SceneComposer() {
             Seu navegador ou dispositivo não disponibilizou WebGL para esta pré-visualização.
           </div>
         )}
-        <span className="stage-caption">CENA 01 · {formatTimelineTime(currentTime)}</span>
+        <span className="stage-caption">CENA 01 · {formatTimelineTime(currentTime)} · CLIQUE E ARRASTE</span>
       </div>
 
       <section className="timeline-panel" aria-label="Linha do tempo da animação">
@@ -370,7 +439,7 @@ export default function SceneComposer() {
         <p className="timeline-hint">Arraste o controle para percorrer a cena ou reproduza para ver o personagem atravessar o cenário.</p>
       </section>
 
-      <div className="composer-controls">
+      <section className="rig-panel" aria-label="Hierarquia do personagem">\n        <div className="rig-heading"><div><p className="eyebrow">ESTRUTURA DO PERSONAGEM</p><h3>Partes e hierarquia</h3></div><span className="rig-selected">Selecionado: {CHARACTER_PARTS.find((part) => part.id === selectedPart)?.label ?? "Nenhum"}</span></div>\n        <div className="rig-parts">{CHARACTER_PARTS.map((part) => <button key={part.id} type="button" className={selectedPart === part.id ? "rig-part is-selected" : "rig-part"} style={{ "--part-depth": part.parent === "root" ? 0 : part.parent === "head" || part.parent === "arm-left" || part.parent === "arm-right" ? 1 : 2 } as React.CSSProperties} onClick={() => setSelectedPart(part.id)} aria-pressed={selectedPart === part.id}><span className="rig-part-dot" />{part.label}</button>)}</div>\n        <p className="timeline-hint">Os identificadores internos são fixos para que os futuros keyframes reconheçam sempre a mesma parte do corpo.</p>\n      </section>\n\n      <section className="environment-panel" aria-label="Período do dia do cenário">\n        <div className="rig-heading"><div><p className="eyebrow">AMBIENTE</p><h3>Período do dia</h3></div><span className="rig-selected">{DAY_PERIODS.find((period) => period.id === dayPeriod)?.label}</span></div>\n        <div className="environment-options">{DAY_PERIODS.map((period) => <button key={period.id} type="button" className={dayPeriod === period.id ? "environment-option is-selected" : "environment-option"} onClick={() => setDayPeriod(period.id)} aria-pressed={dayPeriod === period.id}><span className={`environment-swatch period-${period.id}`} />{period.label}</button>)}</div>\n      </section>\n\n      <div className="composer-controls">
         <div className="camera-control">
           <span className="control-label">Câmera</span>
           <div className="segmented-buttons">
