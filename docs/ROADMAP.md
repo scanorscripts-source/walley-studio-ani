@@ -23,7 +23,10 @@
 - [x] Implementar parallax opcional, iluminação e resize responsivo.
 - [x] Definir testes unitários para limites de câmera e cálculo de parallax.
 - [ ] Validar visualmente em Android e desktop.
-- [ ] Implementar timeline e pré-visualização adaptativa.
+- [x] Implementar timeline inicial de 10 segundos com play/pause e scrubber.
+- [x] Sincronizar o playhead com movimento procedural do personagem sem recriar o contexto WebGL.
+- [x] Adicionar testes para limites de tempo, formatação e trajetória do personagem.
+- [ ] Implementar trilhas editáveis, múltiplos clipes e pré-visualização adaptativa.
 
 ## Fase 3 — Personagens
 - [ ] Criação manual e assistida por IA.
