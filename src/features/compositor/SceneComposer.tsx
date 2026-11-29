@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { CHARACTER_PARTS, getCharacterPartLabel, type CharacterPartId } from "./character-rig";
 import { countPartKeyframes, getPartRotation, removePartKeyframe, setPartKeyframe, type PartAnimationTracks } from "./part-animation";
 import { DAY_PERIODS, getDayPeriod, type DayPeriodId } from "./environment";
@@ -83,10 +84,6 @@ function createScene(scene: THREE.Scene): SceneRig {
   moon.position.set(-3.1, 2.1, -5.2);
   moon.visible = false;
   scene.add(moon);
-
-  addTree(scene, -3.2, -1.8, 1.15, 0x477d62);
-  addTree(scene, -2.4, -1.7, 0.78, 0x5d946c);
-  addTree(scene, 3.2, -1.5, 1.05, 0x477d62);
 
   const character = new THREE.Group();
   character.name = "root";
@@ -222,6 +219,44 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
 
     const scene = new THREE.Scene();
     const rig = createScene(scene);
+    let treeAssetsCancelled = false;
+    const treeLoader = new FBXLoader();
+    const treePlacements = [
+      { x: -3.2, z: -1.8, scale: 1.0 },
+      { x: -2.4, z: -1.7, scale: 0.72 },
+      { x: 3.2, z: -1.5, scale: 0.94 },
+    ];
+    treeLoader.load(
+      `${import.meta.env.BASE_URL}models/tree.fbx`,
+      (sourceTree) => {
+        if (treeAssetsCancelled) return;
+        const bounds = new THREE.Box3().setFromObject(sourceTree);
+        const dimensions = bounds.getSize(new THREE.Vector3());
+        if (!Number.isFinite(dimensions.y) || dimensions.y <= 0) return;
+        const normalizedScale = 1.9 / dimensions.y;
+        for (const placement of treePlacements) {
+          const tree = sourceTree.clone(true);
+          tree.scale.multiplyScalar(normalizedScale * placement.scale);
+          tree.position.set(placement.x, -0.9, placement.z);
+          tree.traverse((object) => {
+            if (object instanceof THREE.Mesh) {
+              object.castShadow = true;
+              object.receiveShadow = true;
+            }
+          });
+          scene.add(tree);
+        }
+        render();
+      },
+      undefined,
+      () => {
+        if (treeAssetsCancelled) return;
+        addTree(scene, -3.2, -1.8, 1.15, 0x477d62);
+        addTree(scene, -2.4, -1.7, 0.78, 0x5d946c);
+        addTree(scene, 3.2, -1.5, 1.05, 0x477d62);
+        render();
+      },
+    );
     const { character } = rig;
     const partObjects = new Map<CharacterPartId, THREE.Object3D>();
     character.traverse((object) => {
@@ -399,6 +434,7 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
     resize();
 
     return () => {
+      treeAssetsCancelled = true;
       observer?.disconnect();
       window.removeEventListener("resize", resize);
       stageCanvas.removeEventListener("pointerdown", handlePointerDown);
