@@ -6,6 +6,7 @@ on:
       - main
       - "work/**"
   pull_request:
+    types: [opened, synchronize, reopened]
     branches:
       - main
       - "work/phase-1-foundation"
