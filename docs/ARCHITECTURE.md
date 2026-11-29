@@ -10,6 +10,14 @@ Documento de arquitetura inicial. Tecnologias futuras são propostas, não integ
 - Persistência local com IndexedDB e fallback para localStorage.
 - Editor inicial de título e texto da história.
 
+## Fase 2 — protótipo inicial do compositor
+- Three.js é carregado no componente de composição, sem serviço externo.
+- A cena de demonstração usa geometria procedural local: fundo, terreno em profundidades distintas, árvores, iluminação e personagem articulado por meshes.
+- Câmera perspectiva e ortográfica são selecionáveis; a distância é limitada por função de domínio testada.
+- Parallax responde ao ponteiro e pode ser desativado.
+- O renderer usa pixel ratio limitado, tamanho responsivo e libera geometrias, materiais e contexto ao desmontar.
+- Se WebGL não estiver disponível, a interface mostra uma mensagem de fallback em vez de interromper o editor.
+
 ## Arquitetura alvo
 1. **Web app:** experiência, editor, biblioteca e painel.
 2. **Domínio:** projetos, cenas, personagens, timeline, áudio e legendas.

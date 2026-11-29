@@ -108,3 +108,103 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Phase 2 — 2.5D scene composer */
+.composer-panel {
+  margin-top: 38px;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(25, 38, 59, .94), rgba(15, 25, 42, .98));
+}
+.composer-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.composer-heading h2 { margin: 7px 0; font-size: 22px; }
+.composer-heading .muted { margin: 0; font-size: 12px; }
+.composer-version {
+  padding: 7px 9px;
+  border: 1px solid rgba(107, 217, 232, .25);
+  border-radius: 8px;
+  color: var(--cyan);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.composer-stage {
+  position: relative;
+  height: clamp(230px, 42vw, 390px);
+  overflow: hidden;
+  border: 1px solid rgba(177, 196, 230, .18);
+  border-radius: 14px;
+  background: #9bc9e8;
+}
+.composer-canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.stage-caption {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 7px;
+  color: white;
+  background: rgba(13, 24, 39, .62);
+  font-size: 9px;
+  letter-spacing: .1em;
+  pointer-events: none;
+}
+.renderer-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #243448;
+  background: linear-gradient(145deg, #c8e3ed, #8ab8c9);
+  text-align: center;
+  font-size: 13px;
+}
+.composer-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 20px;
+}
+.camera-control, .depth-control { display: flex; flex-direction: column; gap: 10px; }
+.control-label { color: #cbd6eb; font-size: 11px; font-weight: 600; }
+.control-label strong { float: right; color: var(--cyan); font-variant-numeric: tabular-nums; }
+.segmented-buttons { display: flex; gap: 6px; }
+.segmented-buttons button {
+  min-height: 36px;
+  flex: 1;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+  background: rgba(9, 17, 30, .65);
+  font-size: 11px;
+}
+.segmented-buttons button.is-selected {
+  border-color: rgba(107, 217, 232, .55);
+  color: #eafaff;
+  background: rgba(107, 217, 232, .12);
+}
+.depth-control input { width: 100%; accent-color: var(--cyan); }
+.parallax-toggle {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.parallax-toggle input { accent-color: var(--cyan); }
+@media (max-width: 540px) {
+  .composer-controls { grid-template-columns: 1fr; gap: 16px; }
+  .composer-heading { flex-direction: column; }
+}
