@@ -496,7 +496,7 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
     <section className="composer-panel" aria-label="Compositor de cena 2.5D">
       <div className="composer-heading">
         <div>
-          <p className="eyebrow">FASE 4 · PERSONAGEM E AMBIENTE</p>
+          <p className="eyebrow">FASE 5 · ANIMAÇÃO POR PARTES</p>
           <h2>Compositor 2.5D</h2>
           <p className="muted">Pré-visualização da cena com câmera ajustável e personagem animado pela timeline.</p>
         </div>
