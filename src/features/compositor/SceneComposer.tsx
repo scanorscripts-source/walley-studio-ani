@@ -465,12 +465,14 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
   }
 
   function handleAddKeyframe() {
+    if (selectedPart === "root") return;
     const next = setPartKeyframe(animationTracks, selectedPart, currentTime, rotationDegrees * Math.PI / 180);
     setAnimationTracks(next);
     onAnimationTracksChange?.(next);
   }
 
   function handleRemoveKeyframe() {
+    if (selectedPart === "root") return;
     const next = removePartKeyframe(animationTracks, selectedPart, currentTime);
     setAnimationTracks(next);
     onAnimationTracksChange?.(next);
@@ -563,11 +565,11 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
         <div className="keyframe-editor">
           <label className="depth-control">
             <span className="control-label">{getCharacterPartLabel(selectedPart)} · rotação <strong>{Math.round(rotationDegrees)}°</strong></span>
-            <input type="range" min="-180" max="180" step="1" value={rotationDegrees} onChange={(event) => handleRotationChange(Number(event.target.value))} aria-label="Rotação da parte selecionada" />
+            <input type="range" min="-180" max="180" step="1" value={rotationDegrees} disabled={selectedPart === "root"} onChange={(event) => handleRotationChange(Number(event.target.value))} aria-label="Rotação da parte selecionada" />
           </label>
           <div className="keyframe-actions">
-            <button type="button" className="timeline-play" onClick={handleAddKeyframe}>＋ Marcar quadro em {formatTimelineTime(currentTime)}</button>
-            <button type="button" className="keyframe-delete" onClick={handleRemoveKeyframe} disabled={!(animationTracks[selectedPart] ?? []).some((frame) => Math.abs(frame.time - currentTime) < 0.001)}>Excluir quadro atual</button>
+            <button type="button" className="timeline-play" onClick={handleAddKeyframe} disabled={selectedPart === "root"}>＋ Marcar quadro em {formatTimelineTime(currentTime)}</button>
+            <button type="button" className="keyframe-delete" onClick={handleRemoveKeyframe} disabled={selectedPart === "root" || !(animationTracks[selectedPart] ?? []).some((frame) => Math.abs(frame.time - currentTime) < 0.001)}>Excluir quadro atual</button>
           </div>
         </div>
         <div className="keyframe-tracks">
