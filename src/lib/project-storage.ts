@@ -1,7 +1,10 @@
+import type { PartAnimationTracks } from "../features/compositor/part-animation";
+
 export interface Project {
   id: string;
   title: string;
   story: string;
+  animationTracks?: PartAnimationTracks;
   createdAt: string;
   updatedAt: string;
 }
@@ -11,6 +14,18 @@ const STORE_NAME = "projects";
 const FALLBACK_KEY = "walley-studio-ani:projects";
 const DELETED_KEY = "walley-studio-ani:deleted-projects";
 
+function isAnimationTracks(value: unknown): value is PartAnimationTracks {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.values(value as Record<string, unknown>).every((frames) =>
+    Array.isArray(frames) && frames.every((frame) =>
+      !!frame &&
+      typeof frame === "object" &&
+      Number.isFinite((frame as Record<string, unknown>).time) &&
+      Number.isFinite((frame as Record<string, unknown>).rotation),
+    ),
+  );
+}
+
 function isProject(value: unknown): value is Project {
   if (!value || typeof value !== "object") return false;
   const project = value as Record<string, unknown>;
@@ -18,6 +33,7 @@ function isProject(value: unknown): value is Project {
     typeof project.id === "string" &&
     typeof project.title === "string" &&
     typeof project.story === "string" &&
+    (project.animationTracks === undefined || isAnimationTracks(project.animationTracks)) &&
     typeof project.createdAt === "string" &&
     typeof project.updatedAt === "string"
   );
