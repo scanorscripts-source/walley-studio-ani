@@ -73,6 +73,36 @@ describe("local project storage", () => {
     expect(await listProjects()).toEqual([]);
   });
 
+
+  it("persists animation keyframes with the project and restores them", async () => {
+    const project = {
+      ...createProject("Animação persistente"),
+      animationTracks: {
+        "arm-left": [
+          { time: 0, rotation: -0.4 },
+          { time: 2.5, rotation: 0.8 },
+        ],
+        head: [{ time: 1, rotation: 0.2 }],
+      },
+    };
+
+    await saveProject(project);
+    const reopened = await listProjects();
+
+    expect(reopened).toHaveLength(1);
+    expect(reopened[0]?.animationTracks).toEqual(project.animationTracks);
+  });
+
+  it("continues to load legacy projects without animation data", async () => {
+    const legacyProject = createProject("Projeto antigo");
+    await saveProject(legacyProject);
+
+    const reopened = await listProjects();
+
+    expect(reopened[0]).toEqual(legacyProject);
+    expect(reopened[0]?.animationTracks).toBeUndefined();
+  });
+
   it("does not restore a deleted fallback project when IndexedDB returns", async () => {
     const values = new Map<string, string>();
     const storage = {
