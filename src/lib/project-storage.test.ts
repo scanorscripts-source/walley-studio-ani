@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createProject,
   listProjects,
@@ -19,6 +19,10 @@ function resetDatabase(): Promise<void> {
 describe("local project storage", () => {
   beforeEach(async () => {
     await resetDatabase();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("creates projects with a stable id and timestamps", () => {
@@ -67,5 +71,30 @@ describe("local project storage", () => {
     await removeProject(project.id);
 
     expect(await listProjects()).toEqual([]);
+  });
+
+  it("does not restore a deleted fallback project when IndexedDB returns", async () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+      clear: () => values.clear(),
+      key: (index: number) => Array.from(values.keys())[index] ?? null,
+      get length() {
+        return values.size;
+      },
+    };
+    const availableIndexedDB = indexedDB;
+    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal("indexedDB", undefined);
+
+    const project = createProject("Projeto removido durante indisponibilidade");
+    await saveProject(project);
+    await removeProject(project.id);
+
+    vi.stubGlobal("indexedDB", availableIndexedDB);
+    expect(await listProjects()).toEqual([]);
+    expect(values.has("walley-studio-ani:deleted-projects")).toBe(false);
   });
 });
