@@ -88,7 +88,7 @@ function createScene(scene: THREE.Scene): SceneRig {
   addTree(scene, 3.2, -1.5, 1.05, 0x477d62);
 
   const character = new THREE.Group();
-  character.name = "character-root";
+  character.name = "root";
   character.userData.partId = "root";
   character.position.set(0, -0.55, 0.45);
 
@@ -215,6 +215,7 @@ export default function SceneComposer() {
     const pointerNdc = new THREE.Vector2();
     const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -character.position.z);
     const dragPoint = new THREE.Vector3();
+    const dragGrabOffset = new THREE.Vector2();
     let isDragging = false;
     let dragPointerId: number | null = null;
     let highlightedObject: THREE.Object3D | null = null;
@@ -328,6 +329,7 @@ export default function SceneComposer() {
       isDragging = true; dragPointerId = event.pointerId;
       stageCanvas.setPointerCapture(event.pointerId);
       dragPlane.constant = -character.position.z;
+      if (raycaster.ray.intersectPlane(dragPlane, dragPoint)) dragGrabOffset.set(dragPoint.x - character.position.x, dragPoint.y - character.position.y);
     };
     const handlePointerUp = (event: PointerEvent) => {
       if (dragPointerId !== event.pointerId) return;
