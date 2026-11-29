@@ -112,7 +112,7 @@ export default function App() {
           <span className="brand-mark">W</span>
           <span>Walley Studio <strong>Ani</strong></span>
         </a>
-        <span className="phase-label">PRÉ-ALFA · FASE 2</span>
+        <span className="phase-label">PRÉ-ALFA · FASE 3</span>
       </header>
 
       {activeProject ? (

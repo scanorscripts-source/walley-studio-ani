@@ -6,6 +6,12 @@ import {
   getParallaxOffset,
   type CameraMode,
 } from "./scene-config";
+import {
+  clampTimelineTime,
+  DEFAULT_TIMELINE_DURATION,
+  formatTimelineTime,
+  getCharacterPose,
+} from "./timeline";
 
 function addTree(scene: THREE.Scene, x: number, z: number, scale: number, color: number) {
   const tree = new THREE.Group();
@@ -28,7 +34,7 @@ function addTree(scene: THREE.Scene, x: number, z: number, scale: number, color:
   scene.add(tree);
 }
 
-function createScene(scene: THREE.Scene) {
+function createScene(scene: THREE.Scene): THREE.Group {
   scene.background = new THREE.Color(0x9bc9e8);
   scene.fog = new THREE.Fog(0x9bc9e8, 10, 24);
   scene.add(new THREE.HemisphereLight(0xddeeff, 0x53616d, 2.1));
@@ -119,11 +125,13 @@ function createScene(scene: THREE.Scene) {
   shadow.position.set(0, -0.96, 0.45);
   scene.add(shadow);
   scene.add(character);
+  return character;
 }
 
 export default function SceneComposer() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cameraUpdateRef = useRef<((mode: CameraMode, depth: number) => void) | null>(null);
+  const timelineUpdateRef = useRef<((time: number) => void) | null>(null);
   const settingsRef = useRef({
     cameraMode: DEFAULT_SCENE_SETTINGS.cameraMode,
     cameraDepth: DEFAULT_SCENE_SETTINGS.cameraDepth,
@@ -132,6 +140,8 @@ export default function SceneComposer() {
   const [cameraMode, setCameraMode] = useState<CameraMode>(DEFAULT_SCENE_SETTINGS.cameraMode);
   const [cameraDepth, setCameraDepth] = useState(DEFAULT_SCENE_SETTINGS.cameraDepth);
   const [parallaxEnabled, setParallaxEnabled] = useState(DEFAULT_SCENE_SETTINGS.parallaxEnabled);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [rendererError, setRendererError] = useState(false);
   settingsRef.current = { cameraMode, cameraDepth, parallaxEnabled };
 
@@ -157,12 +167,15 @@ export default function SceneComposer() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
-    createScene(scene);
-
+    const character = createScene(scene);
     const aspect = Math.max(stageCanvas.clientWidth, 1) / Math.max(stageCanvas.clientHeight, 1);
     const perspectiveCamera = new THREE.PerspectiveCamera(42, aspect, 0.1, 60);
     const orthographicCamera = new THREE.OrthographicCamera(-4 * aspect, 4 * aspect, 4, -4, 0.1, 60);
     let activeCamera: THREE.Camera = perspectiveCamera;
+
+    function render() {
+      renderer.render(scene, activeCamera);
+    }
 
     function updateCamera(mode: CameraMode, requestedDepth: number) {
       const depth = clampCameraDepth(requestedDepth);
@@ -173,11 +186,15 @@ export default function SceneComposer() {
         orthographicCamera.updateProjectionMatrix();
       }
       activeCamera.lookAt(0, -0.15, -1.2);
-      renderer.render(scene, activeCamera);
+      render();
     }
 
-    function render() {
-      renderer.render(scene, activeCamera);
+    function updateTimeline(time: number) {
+      const pose = getCharacterPose(time);
+      character.position.x = pose.x;
+      character.position.y = -0.55 + pose.y;
+      character.rotation.z = pose.rotation;
+      render();
     }
 
     function resize() {
@@ -219,7 +236,9 @@ export default function SceneComposer() {
     stageCanvas.addEventListener("pointermove", handlePointerMove);
     stageCanvas.addEventListener("pointerleave", handlePointerLeave);
     cameraUpdateRef.current = updateCamera;
+    timelineUpdateRef.current = updateTimeline;
     updateCamera(settingsRef.current.cameraMode, settingsRef.current.cameraDepth);
+    updateTimeline(0);
     resize();
 
     return () => {
@@ -228,6 +247,7 @@ export default function SceneComposer() {
       stageCanvas.removeEventListener("pointermove", handlePointerMove);
       stageCanvas.removeEventListener("pointerleave", handlePointerLeave);
       cameraUpdateRef.current = null;
+      timelineUpdateRef.current = null;
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose();
@@ -243,13 +263,57 @@ export default function SceneComposer() {
     cameraUpdateRef.current?.(cameraMode, cameraDepth);
   }, [cameraMode, cameraDepth]);
 
+  useEffect(() => {
+    timelineUpdateRef.current?.(currentTime);
+  }, [currentTime]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    let frameId = 0;
+    let lastUiUpdate = 0;
+    const startTime = performance.now() - currentTime * 1000;
+
+    const tick = (now: number) => {
+      const nextTime = clampTimelineTime((now - startTime) / 1000);
+      timelineUpdateRef.current?.(nextTime);
+      if (now - lastUiUpdate >= 33 || nextTime >= DEFAULT_TIMELINE_DURATION) {
+        setCurrentTime(nextTime);
+        lastUiUpdate = now;
+      }
+      if (nextTime >= DEFAULT_TIMELINE_DURATION) {
+        setIsPlaying(false);
+        return;
+      }
+      frameId = window.requestAnimationFrame(tick);
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [isPlaying]);
+
+  function handlePlayPause() {
+    if (isPlaying) {
+      setIsPlaying(false);
+      return;
+    }
+    if (currentTime >= DEFAULT_TIMELINE_DURATION) setCurrentTime(0);
+    setIsPlaying(true);
+  }
+
+  function handleScrub(value: number) {
+    setIsPlaying(false);
+    const nextTime = clampTimelineTime(value);
+    setCurrentTime(nextTime);
+    timelineUpdateRef.current?.(nextTime);
+  }
+
   return (
     <section className="composer-panel" aria-label="Compositor de cena 2.5D">
       <div className="composer-heading">
         <div>
-          <p className="eyebrow">PRIMEIRO PROTÓTIPO</p>
+          <p className="eyebrow">FASE 3 · PRIMEIRA ENTREGA</p>
           <h2>Compositor 2.5D</h2>
-          <p className="muted">Uma cena de teste com camadas, personagem 3D e câmera ajustável.</p>
+          <p className="muted">Pré-visualização da cena com câmera ajustável e personagem animado pela timeline.</p>
         </div>
         <span className="composer-version">THREE.JS</span>
       </div>
@@ -258,15 +322,53 @@ export default function SceneComposer() {
         <canvas
           ref={canvasRef}
           className="composer-canvas"
-          aria-label="Pré-visualização 3D de um personagem em um cenário com montanhas e árvores"
+          aria-label="Pré-visualização 3D de um personagem em movimento em um cenário com montanhas e árvores"
         />
         {rendererError && (
           <div className="renderer-fallback" role="alert">
             Seu navegador ou dispositivo não disponibilizou WebGL para esta pré-visualização.
           </div>
         )}
-        <span className="stage-caption">CENA 01 · ESTUDO DE PROFUNDIDADE</span>
+        <span className="stage-caption">CENA 01 · {formatTimelineTime(currentTime)}</span>
       </div>
+
+      <section className="timeline-panel" aria-label="Linha do tempo da animação">
+        <div className="timeline-toolbar">
+          <div>
+            <p className="eyebrow">ANIMAÇÃO</p>
+            <h3>Linha do tempo</h3>
+          </div>
+          <div className="timeline-actions">
+            <span className="timeline-clock" aria-live="off">{formatTimelineTime(currentTime)} / 00:10.00</span>
+            <button type="button" className="timeline-play" onClick={handlePlayPause}>
+              {isPlaying ? "Ⅱ Pausar" : "▶ Reproduzir"}
+            </button>
+          </div>
+        </div>
+        <label className="timeline-scrubber">
+          <span className="sr-only">Posição na linha do tempo</span>
+          <input
+            type="range"
+            min="0"
+            max={DEFAULT_TIMELINE_DURATION}
+            step="0.01"
+            value={currentTime}
+            onChange={(event) => handleScrub(Number(event.target.value))}
+            aria-label="Posição na linha do tempo, de zero a dez segundos"
+          />
+        </label>
+        <div className="timeline-ruler" aria-hidden="true">
+          <span>00:00</span><span>00:02</span><span>00:04</span><span>00:06</span><span>00:08</span><span>00:10</span>
+        </div>
+        <div className="timeline-track">
+          <span className="timeline-track-name">Personagem</span>
+          <div className="timeline-track-lane">
+            <div className="timeline-clip"><span>Movimento · percurso</span></div>
+            <div className="timeline-playhead" style={{ left: `${(currentTime / DEFAULT_TIMELINE_DURATION) * 100}%` }} />
+          </div>
+        </div>
+        <p className="timeline-hint">Arraste o controle para percorrer a cena ou reproduza para ver o personagem atravessar o cenário.</p>
+      </section>
 
       <div className="composer-controls">
         <div className="camera-control">
