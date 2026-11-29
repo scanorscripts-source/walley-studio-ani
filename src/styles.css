@@ -311,3 +311,77 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
   .timeline-track { grid-template-columns: 78px minmax(0, 1fr); gap: 7px; }
   .timeline-ruler { font-size: 8px; }
 }
+
+
+/* Phase 4 — character selection, rig inspector and scene environment */
+.composer-canvas { cursor: grab; touch-action: none; }
+.composer-canvas:active { cursor: grabbing; }
+.rig-panel, .environment-panel {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(8, 15, 27, .58);
+}
+.rig-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.rig-heading .eyebrow { margin-bottom: 5px; }
+.rig-heading h3 { margin: 0; font-size: 16px; }
+.rig-selected { color: var(--cyan); font-size: 10px; }
+.rig-parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.rig-part {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  padding-left: calc(8px + var(--part-depth, 0) * 10px);
+  border: 1px solid rgba(177, 196, 230, .12);
+  border-radius: 8px;
+  color: #bac8df;
+  background: rgba(20, 31, 49, .8);
+  text-align: left;
+  font-size: 10px;
+}
+.rig-part:hover, .rig-part.is-selected {
+  border-color: rgba(107, 217, 232, .55);
+  color: #f0fbff;
+  background: rgba(107, 217, 232, .12);
+}
+.rig-part-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #8b7cff; }
+.rig-part.is-selected .rig-part-dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.environment-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.environment-option {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px;
+  border: 1px solid rgba(177, 196, 230, .13);
+  border-radius: 9px;
+  color: #cbd6eb;
+  background: rgba(20, 31, 49, .8);
+  font-size: 10px;
+}
+.environment-option.is-selected { border-color: rgba(107, 217, 232, .55); background: rgba(107, 217, 232, .12); color: white; }
+.environment-swatch { width: 14px; height: 14px; flex: 0 0 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); }
+.period-morning { background: linear-gradient(135deg, #9bc9e8 50%, #ffe1b2 50%); }
+.period-afternoon { background: linear-gradient(135deg, #70a9d2 50%, #ffd18a 50%); }
+.period-sunset { background: linear-gradient(135deg, #b87570 50%, #ff9b68 50%); }
+.period-night { background: linear-gradient(135deg, #101a35 50%, #dce7ff 50%); }
+@media (max-width: 540px) {
+  .rig-panel, .environment-panel { padding: 14px; }
+  .rig-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .environment-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
