@@ -266,7 +266,20 @@ export default function SceneComposer() {
       render();
     }
 
-    function updateEnvironment(periodId: DayPeriodId) {\n      const period = getDayPeriod(periodId);\n      scene.background = new THREE.Color(period.sky);\n      if (scene.fog instanceof THREE.Fog) scene.fog.color.setHex(period.fog);\n      if (rig.ground.material instanceof THREE.MeshStandardMaterial) rig.ground.material.color.setHex(period.ground);\n      rig.hemisphere.intensity = period.ambient;\n      rig.sunlight.intensity = period.sun;\n      rig.sunlight.color.setHex(period.sunColor);\n      rig.sun.visible = period.sunVisible;\n      rig.moon.visible = period.moonVisible;\n      render();\n    }\n\n    function resize() {
+    function updateEnvironment(periodId: DayPeriodId) {
+      const period = getDayPeriod(periodId);
+      scene.background = new THREE.Color(period.sky);
+      if (scene.fog instanceof THREE.Fog) scene.fog.color.setHex(period.fog);
+      if (rig.ground.material instanceof THREE.MeshStandardMaterial) rig.ground.material.color.setHex(period.ground);
+      rig.hemisphere.intensity = period.ambient;
+      rig.sunlight.intensity = period.sun;
+      rig.sunlight.color.setHex(period.sunColor);
+      rig.sun.visible = period.sunVisible;
+      rig.moon.visible = period.moonVisible;
+      render();
+    }
+
+    function resize() {
       const width = Math.max(stageCanvas.clientWidth, 1);
       const height = Math.max(stageCanvas.clientHeight, 1);
       const nextAspect = width / height;
@@ -297,15 +310,47 @@ export default function SceneComposer() {
       render();
     };
 
-    const handlePointerDown = (event: PointerEvent) => {\n      if (event.button !== 0) return;\n      const bounds = stageCanvas.getBoundingClientRect();\n      if (!bounds.width || !bounds.height) return;\n      pointerNdc.set(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -(((event.clientY - bounds.top) / bounds.height) * 2 - 1));\n      raycaster.setFromCamera(pointerNdc, activeCamera);\n      const hit = raycaster.intersectObject(character, true)[0];\n      if (!hit) { highlightPart(null); selectionRef.current?.(null); return; }\n      let node: THREE.Object3D | null = hit.object;\n      let partId: CharacterPartId = "root";\n      while (node && node !== character) {\n        if (typeof node.userData.partId === "string") { partId = node.userData.partId as CharacterPartId; break; }\n        node = node.parent;\n      }\n      selectionRef.current?.(partId); highlightPart(partId);\n      isDragging = true; dragPointerId = event.pointerId;\n      stageCanvas.setPointerCapture(event.pointerId);\n      dragPlane.constant = -character.position.z;\n    };\n    const handlePointerUp = (event: PointerEvent) => {\n      if (dragPointerId !== event.pointerId) return;\n      isDragging = false;\n      if (stageCanvas.hasPointerCapture(event.pointerId)) stageCanvas.releasePointerCapture(event.pointerId);\n      dragPointerId = null;\n    };\n\n    const handlePointerLeave = () => {\n      if (isDragging) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      const bounds = stageCanvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      pointerNdc.set(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -(((event.clientY - bounds.top) / bounds.height) * 2 - 1));
+      raycaster.setFromCamera(pointerNdc, activeCamera);
+      const hit = raycaster.intersectObject(character, true)[0];
+      if (!hit) { highlightPart(null); selectionRef.current?.(null); return; }
+      let node: THREE.Object3D | null = hit.object;
+      let partId: CharacterPartId = "root";
+      while (node && node !== character) {
+        if (typeof node.userData.partId === "string") { partId = node.userData.partId as CharacterPartId; break; }
+        node = node.parent;
+      }
+      selectionRef.current?.(partId); highlightPart(partId);
+      isDragging = true; dragPointerId = event.pointerId;
+      stageCanvas.setPointerCapture(event.pointerId);
+      dragPlane.constant = -character.position.z;
+    };
+    const handlePointerUp = (event: PointerEvent) => {
+      if (dragPointerId !== event.pointerId) return;
+      isDragging = false;
+      if (stageCanvas.hasPointerCapture(event.pointerId)) stageCanvas.releasePointerCapture(event.pointerId);
+      dragPointerId = null;
+    };
+
+    const handlePointerLeave = () => {
+      if (isDragging) return;
       const current = settingsRef.current;
       updateCamera(current.cameraMode, current.cameraDepth);
     };
 
-    stageCanvas.addEventListener("pointerdown", handlePointerDown);\n    stageCanvas.addEventListener("pointerup", handlePointerUp);\n    stageCanvas.addEventListener("pointercancel", handlePointerUp);\n    stageCanvas.addEventListener("pointermove", handlePointerMove);
+    stageCanvas.addEventListener("pointerdown", handlePointerDown);
+    stageCanvas.addEventListener("pointerup", handlePointerUp);
+    stageCanvas.addEventListener("pointercancel", handlePointerUp);
+    stageCanvas.addEventListener("pointermove", handlePointerMove);
     stageCanvas.addEventListener("pointerleave", handlePointerLeave);
     cameraUpdateRef.current = updateCamera;
-    timelineUpdateRef.current = updateTimeline;\n    selectionRef.current = (partId) => setSelectedPart(partId ?? "root");\n    environmentUpdateRef.current = updateEnvironment;
+    timelineUpdateRef.current = updateTimeline;
+    selectionRef.current = (partId) => { setSelectedPart(partId ?? "root"); highlightPart(partId); };
+    environmentUpdateRef.current = updateEnvironment;
     updateCamera(settingsRef.current.cameraMode, settingsRef.current.cameraDepth);
     updateTimeline(0);
     resize();
@@ -313,10 +358,15 @@ export default function SceneComposer() {
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", resize);
-      stageCanvas.removeEventListener("pointerdown", handlePointerDown);\n      stageCanvas.removeEventListener("pointerup", handlePointerUp);\n      stageCanvas.removeEventListener("pointercancel", handlePointerUp);\n      stageCanvas.removeEventListener("pointermove", handlePointerMove);
+      stageCanvas.removeEventListener("pointerdown", handlePointerDown);
+      stageCanvas.removeEventListener("pointerup", handlePointerUp);
+      stageCanvas.removeEventListener("pointercancel", handlePointerUp);
+      stageCanvas.removeEventListener("pointermove", handlePointerMove);
       stageCanvas.removeEventListener("pointerleave", handlePointerLeave);
       cameraUpdateRef.current = null;
-      timelineUpdateRef.current = null;\n      selectionRef.current = null;\n      environmentUpdateRef.current = null;
+      timelineUpdateRef.current = null;
+      selectionRef.current = null;
+      environmentUpdateRef.current = null;
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose();
@@ -439,7 +489,18 @@ export default function SceneComposer() {
         <p className="timeline-hint">Arraste o controle para percorrer a cena ou reproduza para ver o personagem atravessar o cenário.</p>
       </section>
 
-      <section className="rig-panel" aria-label="Hierarquia do personagem">\n        <div className="rig-heading"><div><p className="eyebrow">ESTRUTURA DO PERSONAGEM</p><h3>Partes e hierarquia</h3></div><span className="rig-selected">Selecionado: {CHARACTER_PARTS.find((part) => part.id === selectedPart)?.label ?? "Nenhum"}</span></div>\n        <div className="rig-parts">{CHARACTER_PARTS.map((part) => <button key={part.id} type="button" className={selectedPart === part.id ? "rig-part is-selected" : "rig-part"} style={{ "--part-depth": part.parent === "root" ? 0 : part.parent === "head" || part.parent === "arm-left" || part.parent === "arm-right" ? 1 : 2 } as React.CSSProperties} onClick={() => setSelectedPart(part.id)} aria-pressed={selectedPart === part.id}><span className="rig-part-dot" />{part.label}</button>)}</div>\n        <p className="timeline-hint">Os identificadores internos são fixos para que os futuros keyframes reconheçam sempre a mesma parte do corpo.</p>\n      </section>\n\n      <section className="environment-panel" aria-label="Período do dia do cenário">\n        <div className="rig-heading"><div><p className="eyebrow">AMBIENTE</p><h3>Período do dia</h3></div><span className="rig-selected">{DAY_PERIODS.find((period) => period.id === dayPeriod)?.label}</span></div>\n        <div className="environment-options">{DAY_PERIODS.map((period) => <button key={period.id} type="button" className={dayPeriod === period.id ? "environment-option is-selected" : "environment-option"} onClick={() => setDayPeriod(period.id)} aria-pressed={dayPeriod === period.id}><span className={`environment-swatch period-${period.id}`} />{period.label}</button>)}</div>\n      </section>\n\n      <div className="composer-controls">
+      <section className="rig-panel" aria-label="Hierarquia do personagem">
+        <div className="rig-heading"><div><p className="eyebrow">ESTRUTURA DO PERSONAGEM</p><h3>Partes e hierarquia</h3></div><span className="rig-selected">Selecionado: {CHARACTER_PARTS.find((part) => part.id === selectedPart)?.label ?? "Nenhum"}</span></div>
+        <div className="rig-parts">{CHARACTER_PARTS.map((part) => <button key={part.id} type="button" className={selectedPart === part.id ? "rig-part is-selected" : "rig-part"} style={{ "--part-depth": part.parent === "root" ? 0 : part.parent === "head" || part.parent === "arm-left" || part.parent === "arm-right" ? 1 : 2 } as React.CSSProperties} onClick={() => setSelectedPart(part.id)} aria-pressed={selectedPart === part.id}><span className="rig-part-dot" />{part.label}</button>)}</div>
+        <p className="timeline-hint">Os identificadores internos são fixos para que os futuros keyframes reconheçam sempre a mesma parte do corpo.</p>
+      </section>
+
+      <section className="environment-panel" aria-label="Período do dia do cenário">
+        <div className="rig-heading"><div><p className="eyebrow">AMBIENTE</p><h3>Período do dia</h3></div><span className="rig-selected">{DAY_PERIODS.find((period) => period.id === dayPeriod)?.label}</span></div>
+        <div className="environment-options">{DAY_PERIODS.map((period) => <button key={period.id} type="button" className={dayPeriod === period.id ? "environment-option is-selected" : "environment-option"} onClick={() => setDayPeriod(period.id)} aria-pressed={dayPeriod === period.id}><span className={`environment-swatch period-${period.id}`} />{period.label}</button>)}</div>
+      </section>
+
+      <div className="composer-controls">
         <div className="camera-control">
           <span className="control-label">Câmera</span>
           <div className="segmented-buttons">
