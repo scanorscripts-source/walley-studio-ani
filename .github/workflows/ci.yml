@@ -25,6 +25,8 @@ jobs:
           node-version: "20.19.0"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Unit tests
+        run: npm test -- --run
       - name: TypeScript check
         run: npm run typecheck
       - name: Production build
