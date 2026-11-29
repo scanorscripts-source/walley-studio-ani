@@ -168,7 +168,12 @@ function createScene(scene: THREE.Scene): SceneRig {
   return { character, hemisphere, sunlight, sun, moon, ground };
 }
 
-export default function SceneComposer() {
+interface SceneComposerProps {
+  initialAnimationTracks?: PartAnimationTracks;
+  onAnimationTracksChange?: (tracks: PartAnimationTracks) => void;
+}
+
+export default function SceneComposer({ initialAnimationTracks = {}, onAnimationTracksChange }: SceneComposerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cameraUpdateRef = useRef<((mode: CameraMode, depth: number) => void) | null>(null);
   const timelineUpdateRef = useRef<((time: number) => void) | null>(null);
@@ -188,7 +193,7 @@ export default function SceneComposer() {
   const [rendererError, setRendererError] = useState(false);
   const [selectedPart, setSelectedPart] = useState<CharacterPartId>("head");
   const [dayPeriod, setDayPeriod] = useState<DayPeriodId>("morning");
-  const [animationTracks, setAnimationTracks] = useState<PartAnimationTracks>({});
+  const [animationTracks, setAnimationTracks] = useState<PartAnimationTracks>(initialAnimationTracks);
   const [rotationDegrees, setRotationDegrees] = useState(0);
   const animationTracksRef = useRef<PartAnimationTracks>(animationTracks);
   animationTracksRef.current = animationTracks;
@@ -460,11 +465,15 @@ export default function SceneComposer() {
   }
 
   function handleAddKeyframe() {
-    setAnimationTracks((current) => setPartKeyframe(current, selectedPart, currentTime, rotationDegrees * Math.PI / 180));
+    const next = setPartKeyframe(animationTracks, selectedPart, currentTime, rotationDegrees * Math.PI / 180);
+    setAnimationTracks(next);
+    onAnimationTracksChange?.(next);
   }
 
   function handleRemoveKeyframe() {
-    setAnimationTracks((current) => removePartKeyframe(current, selectedPart, currentTime));
+    const next = removePartKeyframe(animationTracks, selectedPart, currentTime);
+    setAnimationTracks(next);
+    onAnimationTracksChange?.(next);
   }
 
   function handlePlayPause() {
