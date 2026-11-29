@@ -30,5 +30,10 @@ export function getParallaxOffset(
   const safeY = Number.isFinite(pointerY) ? Math.min(1, Math.max(-1, pointerY)) : 0;
   const depth = Number.isFinite(layerDepth) ? Math.max(0, layerDepth) : 0;
   const strength = Math.min(0.16, depth * 0.012);
-  return { x: safeX * strength, y: -safeY * strength };
+  const offsetX = safeX * strength;
+  const offsetY = -safeY * strength;
+  return {
+    x: offsetX === 0 ? 0 : offsetX,
+    y: offsetY === 0 ? 0 : offsetY,
+  };
 }
