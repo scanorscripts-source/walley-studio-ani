@@ -448,3 +448,15 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
   .keyframe-editor { grid-template-columns: 1fr; }
   .keyframe-track { grid-template-columns: 78px minmax(0, 1fr); gap: 7px; }
 }
+
+.keyframe-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.keyframe-delete {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid rgba(230, 154, 171, .35);
+  border-radius: 9px;
+  color: #e9a5b4;
+  background: rgba(230, 154, 171, .08);
+  font-size: 10px;
+}
+.keyframe-delete:disabled { opacity: .38; cursor: not-allowed; }
