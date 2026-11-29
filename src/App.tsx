@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import SceneComposer from "./features/compositor/SceneComposer";
-import type { PartAnimationTracks } from "./features/compositor/part-animation";
 import {
   createProject,
   listProjects,
