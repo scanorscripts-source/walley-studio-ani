@@ -1,0 +1,8 @@
+name = "walley-studio-ani-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-30"
+workers_dev = true
+
+[vars]
+# Separe múltiplas origens por vírgula. Não coloque chaves aqui.
+ALLOWED_ORIGINS = "https://scanorscripts-source.github.io,http://localhost:5173"

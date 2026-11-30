@@ -1,86 +1,141 @@
 import { useState, type FormEvent } from "react";
 
-interface ApiConnection {
-  id: number;
-  name: string;
-  endpoint: string;
-  key: string;
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
 }
 
-export default function ApiConnections() {
-  const [name, setName] = useState("");
-  const [endpoint, setEndpoint] = useState("");
-  const [key, setKey] = useState("");
-  const [connections, setConnections] = useState<ApiConnection[]>([]);
-  const [showKey, setShowKey] = useState(false);
-  const [notice, setNotice] = useState("");
+interface ApiConnectionsProps {
+  context?: string;
+  onInsert?: (text: string) => void;
+}
 
-  function addConnection(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!name.trim() || !endpoint.trim() || !key.trim()) {
-      setNotice("Preencha o nome, o endereço e a chave da API.");
-      return;
+export default function ApiConnections({ context = "", onInsert }: ApiConnectionsProps) {
+  const [workerUrl, setWorkerUrl] = useState("");
+  const [accessToken, setAccessToken] = useState("");
+  const [showToken, setShowToken] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
+
+  function getConfig() {
+    const base = workerUrl.trim().replace(/\/$/, "");
+    if (!base || !accessToken.trim()) throw new Error("Informe a URL do Worker e o token de acesso.");
+    let parsed: URL;
+    try { parsed = new URL(base); } catch { throw new Error("A URL do Worker não é válida."); }
+    if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") {
+      throw new Error("Use uma URL HTTPS para o Worker.");
     }
+    return { base, token: accessToken.trim() };
+  }
+
+  async function request(path: string, body?: unknown) {
+    const config = getConfig();
+    const response = await fetch(`${config.base}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "Authorization": `Bearer ${config.token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const data = await response.json() as { ok?: boolean; reply?: string; error?: string; provider?: string; model?: string };
+    if (!response.ok) throw new Error(data.error || `Falha na conexão (HTTP ${response.status}).`);
+    return data;
+  }
+
+  async function testConnection() {
+    setBusy(true);
+    setNotice("");
     try {
-      const parsed = new URL(endpoint.trim());
-      if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") {
-        setNotice("Por segurança, use um endereço HTTPS para a API.");
-        return;
-      }
-    } catch {
-      setNotice("Digite um endereço de API válido, começando com https://.");
-      return;
+      const health = await request("/api/health");
+      const test = await request("/api/test", {});
+      setStatus("ok");
+      setNotice(`${health.provider ?? "DeepSeek"} conectado: ${test.reply ?? "resposta recebida"}`);
+    } catch (error) {
+      setStatus("error");
+      setNotice(error instanceof Error ? error.message : "Não foi possível testar a conexão.");
+    } finally {
+      setBusy(false);
     }
-    setConnections((current) => [...current, { id: Date.now(), name: name.trim(), endpoint: endpoint.trim(), key }]);
-    setName("");
-    setEndpoint("");
-    setKey("");
-    setShowKey(false);
-    setNotice("Configuração adicionada somente nesta sessão. Nenhuma chamada foi feita à API.");
+  }
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const content = prompt.trim();
+    if (!content || busy) return;
+    const nextMessages: ChatMessage[] = [...messages, { role: "user", content }];
+    setMessages(nextMessages);
+    setPrompt("");
+    setBusy(true);
+    setNotice("");
+    try {
+      const data = await request("/api/chat", { messages: nextMessages.slice(-20), context });
+      if (!data.reply) throw new Error("O assistente não retornou texto.");
+      setMessages([...nextMessages, { role: "assistant", content: data.reply }]);
+      setStatus("ok");
+    } catch (error) {
+      setMessages(messages);
+      setPrompt(content);
+      setStatus("error");
+      setNotice(error instanceof Error ? error.message : "Falha ao enviar a mensagem.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <section className="api-panel" aria-labelledby="api-panel-title">
+    <section className="api-panel ai-assistant-panel" aria-labelledby="api-panel-title">
       <div className="api-heading">
         <div>
-          <p className="eyebrow">INTEGRAÇÕES</p>
-          <h2 id="api-panel-title">Minhas APIs</h2>
-          <p className="muted">Prepare as conexões que serão usadas nas próximas funções do estúdio.</p>
+          <p className="eyebrow">INTELIGÊNCIA ARTIFICIAL</p>
+          <h2 id="api-panel-title">Assistente DeepSeek</h2>
+          <p className="muted">Crie roteiros, diálogos, personagens, cenários e planos de animação.</p>
         </div>
-        <span className="api-count">{connections.length} adicionada(s)</span>
+        <span className={`api-count ${status === "ok" ? "is-connected" : status === "error" ? "has-error" : ""}`}>
+          {status === "ok" ? "Conectado" : status === "error" ? "Verificar conexão" : "Aguardando configuração"}
+        </span>
       </div>
 
-      <form className="api-form" onSubmit={addConnection}>
-        <label className="field-label" htmlFor="api-name">Nome ou provedor</label>
-        <input id="api-name" className="text-input" value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: Minha API de IA" maxLength={70} />
-        <label className="field-label" htmlFor="api-endpoint">Endereço base da API</label>
-        <input id="api-endpoint" className="text-input" value={endpoint} onChange={(event) => setEndpoint(event.target.value)} placeholder="https://api.exemplo.com/v1" inputMode="url" />
-        <label className="field-label" htmlFor="api-key">Chave da API</label>
+      <div className="ai-connection-settings">
+        <label className="field-label" htmlFor="worker-url">URL do Cloudflare Worker</label>
+        <input id="worker-url" className="text-input" value={workerUrl} onChange={(event) => { setWorkerUrl(event.target.value); setStatus("idle"); }} placeholder="https://walley-studio-ani-api.seu-subdominio.workers.dev" inputMode="url" />
+        <label className="field-label" htmlFor="worker-token">Token de acesso do Worker</label>
         <div className="api-key-row">
-          <input id="api-key" className="text-input" type={showKey ? "text" : "password"} autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} placeholder="Cole sua chave aqui" />
-          <button className="api-secondary-button" type="button" onClick={() => setShowKey((value) => !value)}>{showKey ? "Ocultar" : "Mostrar"}</button>
+          <input id="worker-token" className="text-input" type={showToken ? "text" : "password"} autoComplete="off" value={accessToken} onChange={(event) => { setAccessToken(event.target.value); setStatus("idle"); }} placeholder="Token configurado como Secret no Cloudflare" />
+          <button className="api-secondary-button" type="button" onClick={() => setShowToken((value) => !value)}>{showToken ? "Ocultar" : "Mostrar"}</button>
         </div>
-        <button className="primary-button api-submit" type="submit">＋ Adicionar API</button>
-      </form>
+        <button className="api-secondary-button ai-test-button" type="button" onClick={testConnection} disabled={busy}>
+          {busy ? "Aguarde..." : "Testar conexão"}
+        </button>
+      </div>
 
-      {notice && <p className="api-notice" role="status">{notice}</p>}
-      {connections.length > 0 ? (
-        <div className="api-list">
-          {connections.map((connection) => (
-            <article className="api-item" key={connection.id}>
-              <div className="api-item-copy">
-                <strong>{connection.name}</strong>
-                <span>{connection.endpoint}</span>
-                <small>Chave mantida apenas na memória desta sessão</small>
-              </div>
-              <button className="delete-button" type="button" onClick={() => setConnections((current) => current.filter((item) => item.id !== connection.id))}>Remover</button>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="api-empty">Nenhuma API adicionada nesta sessão.</div>
-      )}
-      <p className="api-security-note">Importante: por enquanto, esta área apenas organiza os dados. A chave não é salva no navegador, não é enviada a nenhum servidor e será perdida ao atualizar ou fechar a página. Para usar APIs reais com segurança, a próxima etapa será criar um backend protegido, sem expor suas chaves no navegador.</p>
+      {notice && <p className={`api-notice ${status === "error" ? "is-error" : ""}`} role="status">{notice}</p>}
+
+      <div className="ai-chat-log" aria-live="polite">
+        {messages.length === 0 ? (
+          <div className="ai-chat-empty">
+            <span className="ai-sparkle">✦</span>
+            <strong>O que vamos criar hoje?</strong>
+            <span>Peça uma ideia de história, uma cena detalhada ou um plano de animação.</span>
+          </div>
+        ) : messages.map((message, index) => (
+          <article className={`ai-message ${message.role}`} key={index}>
+            <span>{message.role === "user" ? "Você" : "DeepSeek"}</span>
+            <p>{message.content}</p>
+            {message.role === "assistant" && onInsert && (
+              <button className="text-button ai-insert-button" type="button" onClick={() => onInsert(message.content)}>＋ Inserir no roteiro</button>
+            )}
+          </article>
+        ))}
+        {busy && <p className="ai-thinking" role="status">DeepSeek está preparando uma resposta...</p>}
+      </div>
+
+      <form className="ai-prompt-form" onSubmit={sendMessage}>
+        <label className="field-label" htmlFor="ai-prompt">Sua solicitação</label>
+        <textarea id="ai-prompt" className="story-input ai-prompt-input" value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Ex.: Crie uma cena em um bairro pequeno, com três casas diferentes, iluminação de fim de tarde e movimentos de câmera..." maxLength={12000} />
+        <button className="primary-button api-submit" type="submit" disabled={busy || !prompt.trim()}>{busy ? "Gerando..." : "Enviar para o DeepSeek"}</button>
+      </form>
+      <p className="api-security-note">A chave DeepSeek fica no Cloudflare, nunca aqui. A URL e o token de acesso ficam somente na memória desta sessão. O contexto do roteiro atual é enviado ao Worker quando você usa o assistente. O uso da API pode gerar custos na conta DeepSeek.</p>
     </section>
   );
 }

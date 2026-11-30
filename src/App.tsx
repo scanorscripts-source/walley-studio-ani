@@ -215,9 +215,10 @@ export default function App() {
             </div>
           )}
 
-          <ApiConnections />
         </section>
       )}
+
+      <ApiConnections context={activeProject?.story ?? ""} onInsert={activeProject ? (text) => updateActiveProject({ story: activeProject.story ? `${activeProject.story}\n\n${text}` : text }) : undefined} />
 
       {error && activeProject && <p className="error-message workspace-error" role="alert">{error}</p>}
 
