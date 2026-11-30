@@ -97,6 +97,54 @@ export function buildEnvironment(presetId: string): THREE.Group {
   box(root,[1.25,1.25,.65],[0,-.3,-3.65],0x665a50);
   for(const x of [-4.5,4.5])box(root,[.65,2.6,.8],[x,.35,-4],0x786b5e);
  }
+ if(k==="cidade"){
+  for(let i=0;i<4;i++){
+   const x=-4.2+i*2.8, h=1.7+(i%3)*.55;
+   box(root,[.95,h,.72],[x,-.96+h/2,-4.35],i%2?0x8d9ca9:0x9b8d83);
+   for(let row=0;row<3;row++)for(let col=0;col<2;col++)box(root,[.16,.2,.025],[x-.25+col*.42,-.75+row*.48,-3.97],0x8fc4d4,.5);
+  }
+ }
+ if(k==="bairro"||k==="casa"){
+  // Short garden walls and gates create residential frontages instead of an empty road.
+  for(const x of [-4.5,4.5]){
+   box(root,[1.35,.36,.16],[x,-.79,-2.75],0xb8aa91);
+   for(let post=0;post<3;post++)box(root,[.09,.55,.12],[x-.58+post*.58,-.69,-2.75],0x8a765f);
+  }
+ }
+ if(k==="comercio"){
+  box(root,[1.55,.13,.12],[0,.08,-3.32],0xd9b36d);
+  box(root,[1.45,.72,.07],[0,-.5,-2.96],0x477b8b);
+  for(const x of [-.55,.55])box(root,[.08,.76,.08],[x,-.49,-2.88],0x6b4e3c);
+ }
+ if(k==="igreja"){
+  // Front steps and a circular rose-window-like detail.
+  for(let step=0;step<3;step++)box(root,[1.15-step*.16,.09,.34],[0,-.94+step*.09,-2.72-step*.12],0xb8ad98);
+  const rose=new THREE.Mesh(new THREE.CircleGeometry(.19,20),new THREE.MeshStandardMaterial({color:0x78a9bb,roughness:.5}));
+  rose.position.set(0,.53,-2.895);root.add(rose);
+ }
+ if(k==="cemiterio"){
+  // A central pale walkway and small crosses diversify cemetery layouts.
+  box(root,[.72,.035,5.4],[0,-1.13,-2.75],0xb8b3a5);
+  for(let i=0;i<5;i++){
+   const x=-3.8+i*1.9;
+   box(root,[.06,.48,.06],[x,-.73,-4.1],0xb7b3a8);
+   box(root,[.28,.06,.06],[x,-.62,-4.1],0xb7b3a8);
+  }
+ }
+ if(k==="campo"){
+  for(let i=0;i<9;i++){
+   const x=-4.8+i*1.2;
+   box(root,[.07,.62,.07],[x,-.9,-2.15],0x765a3d);
+   if(i<8)box(root,[1.2,.06,.06],[x+.58,-.72,-2.15],0x9a8058);
+  }
+ }
+ if(k==="interior"){
+  // A back-wall window and ceiling light give the room a readable interior depth.
+  box(root,[1.05,.9,.045],[3.25,.5,-4.65],0x7eb4c5,.48);
+  box(root,[1.18,.09,.08],[3.25,.02,-4.6],0xe0d0b8);
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.16,12,8),new THREE.MeshBasicMaterial({color:0xffe1a1}));
+  lamp.position.set(0,2.8,-3.9);root.add(lamp);
+ }
  if(k==="praca"){
   const fountain=new THREE.Mesh(new THREE.CylinderGeometry(.68,.78,.22,16),new THREE.MeshStandardMaterial({color:0x9eafb2,roughness:.45})); fountain.position.set(0,-1.02,-2.8);root.add(fountain);
   for(const x of [-4,-2,2,4])tree(root,x,-2.6,1,0x3d804a);
