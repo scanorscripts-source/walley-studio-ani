@@ -460,3 +460,26 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
   font-size: 10px;
 }
 .keyframe-delete:disabled { opacity: .38; cursor: not-allowed; }
+
+
+/* Scene library — compact selector for touch devices */
+.scene-picker-label {
+  display: block;
+  margin: 0 0 8px;
+  color: #cbd6eb;
+  font-size: 11px;
+  font-weight: 600;
+}
+.scene-picker {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(107, 217, 232, .35);
+  border-radius: 10px;
+  color: #eef3ff;
+  background: #111c2e;
+  font: inherit;
+  font-size: 12px;
+}
+.scene-picker option { color: #eef3ff; background: #111c2e; }
+.scene-picker:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
