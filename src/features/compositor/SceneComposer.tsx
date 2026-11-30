@@ -193,6 +193,8 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
   const [selectedPart, setSelectedPart] = useState<CharacterPartId>("head");
   const [dayPeriod, setDayPeriod] = useState<DayPeriodId>("morning");
   const [sceneId, setSceneId] = useState("scene-1");
+  const [sceneSearch, setSceneSearch] = useState("");
+  const [sceneCategory, setSceneCategory] = useState("Todas");
   const [animationTracks, setAnimationTracks] = useState<PartAnimationTracks>(initialAnimationTracks);
   const [rotationDegrees, setRotationDegrees] = useState(0);
   const animationTracksRef = useRef<PartAnimationTracks>(animationTracks);
@@ -704,9 +706,16 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
 
       <section className="environment-panel" aria-label="Biblioteca de cenários">
         <div className="rig-heading"><div><p className="eyebrow">BIBLIOTECA DE AMBIENTES</p><h3>100 locais para suas cenas</h3></div><span className="rig-selected">{SCENE_CATALOG.length} ambientes</span></div>
-        <label className="scene-picker-label" htmlFor="scene-preset">Escolha um local</label>
+        <label className="scene-picker-label" htmlFor="scene-search">Pesquisar ambiente</label>
+        <input id="scene-search" className="scene-picker scene-search" value={sceneSearch} onChange={(event) => setSceneSearch(event.target.value)} placeholder="Digite: casa, igreja, rua, cemitério..." />
+        <label className="scene-picker-label" htmlFor="scene-category">Filtrar categoria</label>
+        <select id="scene-category" className="scene-picker" value={sceneCategory} onChange={(event) => setSceneCategory(event.target.value)}>
+          <option value="Todas">Todas as categorias</option>
+          {Array.from(new Set(SCENE_CATALOG.map((preset) => preset.category))).map((category) => <option key={category} value={category}>{category}</option>)}
+        </select>
+        <label className="scene-picker-label" htmlFor="scene-preset">Escolha um local ({SCENE_CATALOG.filter((preset) => (sceneCategory === "Todas" || preset.category === sceneCategory) && preset.name.toLocaleLowerCase("pt-BR").includes(sceneSearch.toLocaleLowerCase("pt-BR"))).length} resultados)</label>
         <select id="scene-preset" className="scene-picker" value={sceneId} onChange={(event) => setSceneId(event.target.value)}>
-          {SCENE_CATALOG.map((preset) => <option key={preset.id} value={preset.id}>{preset.category} · {preset.name}</option>)}
+          {SCENE_CATALOG.filter((preset) => (sceneCategory === "Todas" || preset.category === sceneCategory) && preset.name.toLocaleLowerCase("pt-BR").includes(sceneSearch.toLocaleLowerCase("pt-BR"))).map((preset) => <option key={preset.id} value={preset.id}>{preset.category} · {preset.name}</option>)}
         </select>
         <p className="timeline-hint">Cada local possui composição própria, com elementos adequados ao tipo de ambiente. Selecione outro para trocar o cenário sem alterar o personagem ou a animação.</p>
       </section>
