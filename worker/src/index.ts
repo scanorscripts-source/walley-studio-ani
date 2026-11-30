@@ -13,7 +13,7 @@ function json(data: unknown, status = 200, headers: HeadersInit = {}) {
 }
 
 function allowedOrigin(origin: string | null, env: Env): boolean {
-  if (!origin) return false;
+  if (!origin || !env.ALLOWED_ORIGINS) return false;
   return env.ALLOWED_ORIGINS.split(",").map((value) => value.trim()).filter(Boolean).includes(origin);
 }
 
@@ -56,6 +56,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET" && request.method !== "POST") {
     return json({ error: "Método não permitido." }, 405, { ...cors, Allow: "GET, POST, OPTIONS" });
   }
+  if ((url.pathname === "/api/health" && request.method !== "GET") || (url.pathname !== "/api/health" && request.method !== "POST")) {
+    return json({ error: "Método não permitido para esta rota." }, 405, { ...cors, Allow: url.pathname === "/api/health" ? "GET, OPTIONS" : "POST, OPTIONS" });
+  }
   if (!authorized(request, env)) return json({ error: "Token de acesso inválido." }, 401, cors);
   if (!env.DEEPSEEK_API_KEY) return json({ error: "A chave DeepSeek ainda não foi configurada no Worker." }, 503, cors);
 
@@ -65,9 +68,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
 
   let payload: { messages?: ChatMessage[]; context?: string; prompt?: string };
   try {
-    const length = Number(request.headers.get("Content-Length") ?? 0);
-    if (length > 32_000) return json({ error: "Solicitação muito grande. Reduza o texto enviado." }, 413, cors);
-    payload = await request.json() as typeof payload;
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 32_000) return json({ error: "Solicitação muito grande. Reduza o texto enviado." }, 413, cors);
+    payload = JSON.parse(rawBody) as typeof payload;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return json({ error: "Corpo da solicitação inválido." }, 400, cors);
   } catch {
     return json({ error: "Corpo da solicitação inválido." }, 400, cors);
   }
