@@ -4,6 +4,7 @@ import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { CHARACTER_PARTS, getCharacterPartLabel, type CharacterPartId } from "./character-rig";
 import { countPartKeyframes, getPartRotation, removePartKeyframe, setPartKeyframe, type PartAnimationTracks } from "./part-animation";
 import { DAY_PERIODS, getDayPeriod, type DayPeriodId } from "./environment";
+import { buildEnvironment, getScenePreset, SCENE_CATALOG } from "./scene-catalog";
 import {
   clampCameraDepth,
   DEFAULT_SCENE_SETTINGS,
@@ -17,7 +18,7 @@ import {
   getCharacterPose,
 } from "./timeline";
 
-function addTree(scene: THREE.Scene, x: number, z: number, scale: number, color: number) {
+function addTree(scene: THREE.Scene | THREE.Group, x: number, z: number, scale: number, color: number) {
   const tree = new THREE.Group();
   tree.position.set(x, -0.9, z);
   tree.scale.setScalar(scale);
@@ -176,6 +177,7 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
   const timelineUpdateRef = useRef<((time: number) => void) | null>(null);
   const selectionRef = useRef<((part: CharacterPartId | null) => void) | null>(null);
   const environmentUpdateRef = useRef<((period: DayPeriodId) => void) | null>(null);
+  const sceneUpdateRef = useRef<((sceneId: string) => void) | null>(null);
   const partRotationUpdateRef = useRef<((partId: CharacterPartId, rotation: number) => void) | null>(null);
   const settingsRef = useRef({
     cameraMode: DEFAULT_SCENE_SETTINGS.cameraMode,
@@ -190,6 +192,7 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
   const [rendererError, setRendererError] = useState(false);
   const [selectedPart, setSelectedPart] = useState<CharacterPartId>("head");
   const [dayPeriod, setDayPeriod] = useState<DayPeriodId>("morning");
+  const [sceneId, setSceneId] = useState("scene-1");
   const [animationTracks, setAnimationTracks] = useState<PartAnimationTracks>(initialAnimationTracks);
   const [rotationDegrees, setRotationDegrees] = useState(0);
   const animationTracksRef = useRef<PartAnimationTracks>(animationTracks);
@@ -219,6 +222,11 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
 
     const scene = new THREE.Scene();
     const rig = createScene(scene);
+    let environmentGroup = buildEnvironment("scene-1");
+    scene.add(environmentGroup);
+    const treeGroup = new THREE.Group();
+    treeGroup.name = "environment-tree-assets";
+    scene.add(treeGroup);
     let treeAssetsCancelled = false;
     const treeLoader = new FBXLoader();
     const treePlacements = [
@@ -284,16 +292,16 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
           const tree = sourceTree.clone(true);
           tree.scale.multiplyScalar(normalizedScale * placement.scale);
           tree.position.set(placement.x, -0.9, placement.z);
-          scene.add(tree);
+          treeGroup.add(tree);
         }
         render();
       },
       undefined,
       () => {
         if (treeAssetsCancelled) return;
-        addTree(scene, -3.2, -1.8, 1.15, 0x477d62);
-        addTree(scene, -2.4, -1.7, 0.78, 0x5d946c);
-        addTree(scene, 3.2, -1.5, 1.05, 0x477d62);
+        addTree(treeGroup, -3.2, -1.8, 1.15, 0x477d62);
+        addTree(treeGroup, -2.4, -1.7, 0.78, 0x5d946c);
+        addTree(treeGroup, 3.2, -1.5, 1.05, 0x477d62);
         render();
       },
     );
@@ -360,6 +368,25 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
       for (const [partId, object] of partObjects) {
         object.rotation.z = getPartRotation(animationTracksRef.current, partId, time);
       }
+      render();
+    }
+
+    function updateScene(nextSceneId: string) {
+      scene.remove(environmentGroup);
+      environmentGroup.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => material.dispose());
+        }
+      });
+      environmentGroup = buildEnvironment(nextSceneId);
+      scene.add(environmentGroup);
+      const preset = getScenePreset(nextSceneId);
+      treeGroup.visible = preset.kind !== "interior" && preset.kind !== "muralha";
+      scene.background = new THREE.Color(preset.sky);
+      if (scene.fog instanceof THREE.Fog) scene.fog.color.setHex(preset.sky);
+      if (rig.ground.material instanceof THREE.MeshStandardMaterial) rig.ground.material.color.setHex(preset.ground);
       render();
     }
 
@@ -469,6 +496,7 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
     timelineUpdateRef.current = updateTimeline;
     selectionRef.current = (partId) => { setSelectedPart(partId ?? "root"); highlightPart(partId); };
     environmentUpdateRef.current = updateEnvironment;
+    sceneUpdateRef.current = updateScene;
     updateCamera(settingsRef.current.cameraMode, settingsRef.current.cameraDepth);
     updateTimeline(0);
     resize();
@@ -486,6 +514,7 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
       timelineUpdateRef.current = null;
       selectionRef.current = null;
       environmentUpdateRef.current = null;
+      sceneUpdateRef.current = null;
       partRotationUpdateRef.current = null;
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
@@ -534,6 +563,10 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
     frameId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frameId);
   }, [isPlaying]);
+
+  useEffect(() => {
+    sceneUpdateRef.current?.(sceneId);
+  }, [sceneId]);
 
   function handleRotationChange(value: number) {
     setRotationDegrees(value);
@@ -592,7 +625,7 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
             Seu navegador ou dispositivo não disponibilizou WebGL para esta pré-visualização.
           </div>
         )}
-        <span className="stage-caption">CENA 01 · {formatTimelineTime(currentTime)} · CLIQUE E ARRASTE</span>
+        <span className="stage-caption">{getScenePreset(sceneId).name.toUpperCase()} · {formatTimelineTime(currentTime)} · CLIQUE E ARRASTE</span>
       </div>
 
       <section className="timeline-panel" aria-label="Linha do tempo da animação">
@@ -667,6 +700,15 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
         <div className="rig-heading"><div><p className="eyebrow">ESTRUTURA DO PERSONAGEM</p><h3>Partes e hierarquia</h3></div><span className="rig-selected">Selecionado: {CHARACTER_PARTS.find((part) => part.id === selectedPart)?.label ?? "Nenhum"}</span></div>
         <div className="rig-parts">{CHARACTER_PARTS.map((part) => <button key={part.id} type="button" className={selectedPart === part.id ? "rig-part is-selected" : "rig-part"} style={{ "--part-depth": part.parent === "root" ? 0 : part.parent === "head" || part.parent === "arm-left" || part.parent === "arm-right" ? 1 : 2 } as React.CSSProperties} onClick={() => setSelectedPart(part.id)} aria-pressed={selectedPart === part.id}><span className="rig-part-dot" />{part.label}</button>)}</div>
         <p className="timeline-hint">Os identificadores internos são fixos para que os futuros keyframes reconheçam sempre a mesma parte do corpo.</p>
+      </section>
+
+      <section className="environment-panel" aria-label="Biblioteca de cenários">
+        <div className="rig-heading"><div><p className="eyebrow">BIBLIOTECA DE AMBIENTES</p><h3>100 locais para suas cenas</h3></div><span className="rig-selected">{SCENE_CATALOG.length} ambientes</span></div>
+        <label className="scene-picker-label" htmlFor="scene-preset">Escolha um local</label>
+        <select id="scene-preset" className="scene-picker" value={sceneId} onChange={(event) => setSceneId(event.target.value)}>
+          {SCENE_CATALOG.map((preset) => <option key={preset.id} value={preset.id}>{preset.category} · {preset.name}</option>)}
+        </select>
+        <p className="timeline-hint">Cada local possui composição própria, com elementos adequados ao tipo de ambiente. Selecione outro para trocar o cenário sem alterar o personagem ou a animação.</p>
       </section>
 
       <section className="environment-panel" aria-label="Período do dia do cenário">
