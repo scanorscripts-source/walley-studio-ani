@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 interface ApiConnection {
   id: number;
@@ -15,7 +15,7 @@ export default function ApiConnections() {
   const [showKey, setShowKey] = useState(false);
   const [notice, setNotice] = useState("");
 
-  function addConnection(event: React.FormEvent<HTMLFormElement>) {
+  function addConnection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim() || !endpoint.trim() || !key.trim()) {
       setNotice("Preencha o nome, o endereço e a chave da API.");
