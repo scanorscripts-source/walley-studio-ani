@@ -234,16 +234,56 @@ export default function SceneComposer({ initialAnimationTracks = {}, onAnimation
         const dimensions = bounds.getSize(new THREE.Vector3());
         if (!Number.isFinite(dimensions.y) || dimensions.y <= 0) return;
         const normalizedScale = 1.9 / dimensions.y;
+
+        // The supplied FBX references an external PNG that was not included.
+        // Rebuild its appearance with vertex colors so the original geometry
+        // remains intact while trunk and foliage receive natural colors.
+        sourceTree.updateMatrixWorld(true);
+        sourceTree.traverse((object) => {
+          if (!(object instanceof THREE.Mesh)) return;
+          const geometry = object.geometry;
+          const position = geometry.getAttribute("position");
+          if (!position) return;
+          const colors = new Float32Array(position.count * 3);
+          const worldVertex = new THREE.Vector3();
+          const trunk = new THREE.Color(0x70472d);
+          const barkLight = new THREE.Color(0x94613b);
+          const leafShadow = new THREE.Color(0x285b32);
+          const leaf = new THREE.Color(0x438b3e);
+          const leafLight = new THREE.Color(0x75a94b);
+          for (let i = 0; i < position.count; i += 1) {
+            worldVertex.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
+            const height = THREE.MathUtils.clamp((worldVertex.y - bounds.min.y) / dimensions.y, 0, 1);
+            const color = new THREE.Color();
+            if (height < 0.29) {
+              color.copy(trunk).lerp(barkLight, height / 0.29 * 0.35);
+            } else {
+              const foliageMix = THREE.MathUtils.smoothstep(height, 0.29, 0.48);
+              color.copy(barkLight).lerp(leafShadow, foliageMix);
+              color.lerp(leaf, THREE.MathUtils.smoothstep(height, 0.38, 0.62));
+              color.lerp(leafLight, THREE.MathUtils.smoothstep(height, 0.72, 1) * 0.28);
+            }
+            colors[i * 3] = color.r;
+            colors[i * 3 + 1] = color.g;
+            colors[i * 3 + 2] = color.b;
+          }
+          geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+          if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+          const paintedMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            vertexColors: true,
+            roughness: 0.92,
+            metalness: 0,
+          });
+          object.material = paintedMaterial;
+          object.castShadow = true;
+          object.receiveShadow = true;
+        });
+
         for (const placement of treePlacements) {
           const tree = sourceTree.clone(true);
           tree.scale.multiplyScalar(normalizedScale * placement.scale);
           tree.position.set(placement.x, -0.9, placement.z);
-          tree.traverse((object) => {
-            if (object instanceof THREE.Mesh) {
-              object.castShadow = true;
-              object.receiveShadow = true;
-            }
-          });
           scene.add(tree);
         }
         render();
