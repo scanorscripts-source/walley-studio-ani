@@ -385,3 +385,78 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
   .rig-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .environment-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Phase 5 — per-part keyframe tracks */
+.keyframe-panel {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(8, 15, 27, .58);
+}
+.keyframe-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.keyframe-editor .depth-control { min-width: 0; }
+.keyframe-editor input { width: 100%; accent-color: var(--cyan); }
+.keyframe-tracks { display: grid; gap: 7px; }
+.keyframe-track {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.keyframe-track-name {
+  overflow: hidden;
+  padding: 5px 0;
+  border: 0;
+  color: #bac8df;
+  background: transparent;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+}
+.keyframe-track-name.is-selected { color: var(--cyan); }
+.keyframe-track-lane {
+  position: relative;
+  height: 27px;
+  border: 1px solid rgba(177, 196, 230, .13);
+  border-radius: 6px;
+  background: repeating-linear-gradient(90deg, rgba(177, 196, 230, .035) 0, rgba(177, 196, 230, .035) 1px, transparent 1px, transparent 10%);
+}
+.keyframe-diamond {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 1px solid #d8d2ff;
+  border-radius: 2px;
+  background: #8b7cff;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.keyframe-diamond:hover { background: var(--cyan); }
+@media (max-width: 540px) {
+  .keyframe-panel { padding: 14px; }
+  .keyframe-editor { grid-template-columns: 1fr; }
+  .keyframe-track { grid-template-columns: 78px minmax(0, 1fr); gap: 7px; }
+}
+
+.keyframe-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.keyframe-delete {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid rgba(230, 154, 171, .35);
+  border-radius: 9px;
+  color: #e9a5b4;
+  background: rgba(230, 154, 171, .08);
+  font-size: 10px;
+}
+.keyframe-delete:disabled { opacity: .38; cursor: not-allowed; }

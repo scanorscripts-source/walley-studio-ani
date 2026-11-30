@@ -92,7 +92,7 @@ export default function App() {
     }
   }
 
-  function updateActiveProject(patch: Partial<Pick<Project, "title" | "story">>) {
+  function updateActiveProject(patch: Partial<Pick<Project, "title" | "story" | "animationTracks">>) {
     setActiveProject((current) => (current ? { ...current, ...patch } : current));
     setIsDirty(true);
   }
@@ -112,7 +112,7 @@ export default function App() {
           <span className="brand-mark">W</span>
           <span>Walley Studio <strong>Ani</strong></span>
         </a>
-        <span className="phase-label">PRÉ-ALFA · FASE 3</span>
+        <span className="phase-label">PRÉ-ALFA · FASE 5</span>
       </header>
 
       {activeProject ? (
@@ -148,7 +148,11 @@ export default function App() {
             <span className="status-dot" />
             {isDirty ? "Alterações ainda não salvas." : "Rascunho local salvo neste dispositivo."}
           </div>
-          <SceneComposer />
+          <SceneComposer
+            key={activeProject.id}
+            initialAnimationTracks={activeProject.animationTracks ?? {}}
+            onAnimationTracksChange={(animationTracks) => updateActiveProject({ animationTracks })}
+          />
         </section>
       ) : (
         <section className="dashboard">

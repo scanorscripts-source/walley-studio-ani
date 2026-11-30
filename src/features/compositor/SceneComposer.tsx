@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { CHARACTER_PARTS, type CharacterPartId } from "./character-rig";
+import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
+import { CHARACTER_PARTS, getCharacterPartLabel, type CharacterPartId } from "./character-rig";
+import { countPartKeyframes, getPartRotation, removePartKeyframe, setPartKeyframe, type PartAnimationTracks } from "./part-animation";
 import { DAY_PERIODS, getDayPeriod, type DayPeriodId } from "./environment";
 import {
   clampCameraDepth,
@@ -83,10 +85,6 @@ function createScene(scene: THREE.Scene): SceneRig {
   moon.visible = false;
   scene.add(moon);
 
-  addTree(scene, -3.2, -1.8, 1.15, 0x477d62);
-  addTree(scene, -2.4, -1.7, 0.78, 0x5d946c);
-  addTree(scene, 3.2, -1.5, 1.05, 0x477d62);
-
   const character = new THREE.Group();
   character.name = "root";
   character.userData.partId = "root";
@@ -130,15 +128,16 @@ function createScene(scene: THREE.Scene): SceneRig {
     const armGroup = new THREE.Group();
     armGroup.name = `arm-${sideName}`;
     armGroup.userData.partId = armGroup.name;
+    armGroup.position.set(side * 0.31, 0.35, 0);
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.35, 3, 8), armMaterial);
-    arm.position.set(side * 0.39, 0.08, 0);
+    arm.position.set(side * 0.08, -0.27, 0);
     arm.rotation.z = side * -0.32;
     armGroup.add(arm);
     const handGroup = new THREE.Group();
     handGroup.name = `hand-${sideName}`;
     handGroup.userData.partId = handGroup.name;
+    handGroup.position.set(side * 0.015, -0.5, 0);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), armMaterial);
-    hand.position.set(side * 0.015, -0.23, 0);
     handGroup.add(hand);
     armGroup.add(handGroup);
     character.add(armGroup);
@@ -148,8 +147,9 @@ function createScene(scene: THREE.Scene): SceneRig {
     const legGroup = new THREE.Group();
     legGroup.name = side < 0 ? "leg-left" : "leg-right";
     legGroup.userData.partId = legGroup.name;
+    legGroup.position.set(side * 0.16, -0.22, 0);
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.35, 3, 8), legMaterial);
-    leg.position.set(side * 0.16, -0.48, 0);
+    leg.position.set(0, -0.25, 0);
     legGroup.add(leg);
     character.add(legGroup);
   }
@@ -165,12 +165,18 @@ function createScene(scene: THREE.Scene): SceneRig {
   return { character, hemisphere, sunlight, sun, moon, ground };
 }
 
-export default function SceneComposer() {
+interface SceneComposerProps {
+  initialAnimationTracks?: PartAnimationTracks;
+  onAnimationTracksChange?: (tracks: PartAnimationTracks) => void;
+}
+
+export default function SceneComposer({ initialAnimationTracks = {}, onAnimationTracksChange }: SceneComposerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cameraUpdateRef = useRef<((mode: CameraMode, depth: number) => void) | null>(null);
   const timelineUpdateRef = useRef<((time: number) => void) | null>(null);
   const selectionRef = useRef<((part: CharacterPartId | null) => void) | null>(null);
   const environmentUpdateRef = useRef<((period: DayPeriodId) => void) | null>(null);
+  const partRotationUpdateRef = useRef<((partId: CharacterPartId, rotation: number) => void) | null>(null);
   const settingsRef = useRef({
     cameraMode: DEFAULT_SCENE_SETTINGS.cameraMode,
     cameraDepth: DEFAULT_SCENE_SETTINGS.cameraDepth,
@@ -182,8 +188,12 @@ export default function SceneComposer() {
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [rendererError, setRendererError] = useState(false);
-  const [selectedPart, setSelectedPart] = useState<CharacterPartId>("root");
+  const [selectedPart, setSelectedPart] = useState<CharacterPartId>("head");
   const [dayPeriod, setDayPeriod] = useState<DayPeriodId>("morning");
+  const [animationTracks, setAnimationTracks] = useState<PartAnimationTracks>(initialAnimationTracks);
+  const [rotationDegrees, setRotationDegrees] = useState(0);
+  const animationTracksRef = useRef<PartAnimationTracks>(animationTracks);
+  animationTracksRef.current = animationTracks;
   settingsRef.current = { cameraMode, cameraDepth, parallaxEnabled };
 
   useEffect(() => {
@@ -209,7 +219,90 @@ export default function SceneComposer() {
 
     const scene = new THREE.Scene();
     const rig = createScene(scene);
+    let treeAssetsCancelled = false;
+    const treeLoader = new FBXLoader();
+    const treePlacements = [
+      { x: -3.2, z: -1.8, scale: 1.0 },
+      { x: -2.4, z: -1.7, scale: 0.72 },
+      { x: 3.2, z: -1.5, scale: 0.94 },
+    ];
+    treeLoader.load(
+      `${import.meta.env.BASE_URL}models/tree.fbx`,
+      (sourceTree) => {
+        if (treeAssetsCancelled) return;
+        const bounds = new THREE.Box3().setFromObject(sourceTree);
+        const dimensions = bounds.getSize(new THREE.Vector3());
+        if (!Number.isFinite(dimensions.y) || dimensions.y <= 0) return;
+        const normalizedScale = 1.9 / dimensions.y;
+
+        // The supplied FBX references an external PNG that was not included.
+        // Rebuild its appearance with vertex colors so the original geometry
+        // remains intact while trunk and foliage receive natural colors.
+        sourceTree.updateMatrixWorld(true);
+        sourceTree.traverse((object) => {
+          if (!(object instanceof THREE.Mesh)) return;
+          const geometry = object.geometry;
+          const position = geometry.getAttribute("position");
+          if (!position) return;
+          const colors = new Float32Array(position.count * 3);
+          const worldVertex = new THREE.Vector3();
+          const trunk = new THREE.Color(0x70472d);
+          const barkLight = new THREE.Color(0x94613b);
+          const leafShadow = new THREE.Color(0x285b32);
+          const leaf = new THREE.Color(0x438b3e);
+          const leafLight = new THREE.Color(0x75a94b);
+          for (let i = 0; i < position.count; i += 1) {
+            worldVertex.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
+            const height = THREE.MathUtils.clamp((worldVertex.y - bounds.min.y) / dimensions.y, 0, 1);
+            const color = new THREE.Color();
+            if (height < 0.29) {
+              color.copy(trunk).lerp(barkLight, height / 0.29 * 0.35);
+            } else {
+              const foliageMix = THREE.MathUtils.smoothstep(height, 0.29, 0.48);
+              color.copy(barkLight).lerp(leafShadow, foliageMix);
+              color.lerp(leaf, THREE.MathUtils.smoothstep(height, 0.38, 0.62));
+              color.lerp(leafLight, THREE.MathUtils.smoothstep(height, 0.72, 1) * 0.28);
+            }
+            colors[i * 3] = color.r;
+            colors[i * 3 + 1] = color.g;
+            colors[i * 3 + 2] = color.b;
+          }
+          geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+          if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+          const paintedMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            vertexColors: true,
+            roughness: 0.92,
+            metalness: 0,
+          });
+          object.material = paintedMaterial;
+          object.castShadow = true;
+          object.receiveShadow = true;
+        });
+
+        for (const placement of treePlacements) {
+          const tree = sourceTree.clone(true);
+          tree.scale.multiplyScalar(normalizedScale * placement.scale);
+          tree.position.set(placement.x, -0.9, placement.z);
+          scene.add(tree);
+        }
+        render();
+      },
+      undefined,
+      () => {
+        if (treeAssetsCancelled) return;
+        addTree(scene, -3.2, -1.8, 1.15, 0x477d62);
+        addTree(scene, -2.4, -1.7, 0.78, 0x5d946c);
+        addTree(scene, 3.2, -1.5, 1.05, 0x477d62);
+        render();
+      },
+    );
     const { character } = rig;
+    const partObjects = new Map<CharacterPartId, THREE.Object3D>();
+    character.traverse((object) => {
+      const id = object.userData.partId as CharacterPartId | undefined;
+      if (id && id !== "root") partObjects.set(id, object);
+    });
     const dragOffset = new THREE.Vector2();
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
@@ -264,6 +357,9 @@ export default function SceneComposer() {
       character.position.x = pose.x + dragOffset.x;
       character.position.y = -0.55 + pose.y + dragOffset.y;
       character.rotation.z = pose.rotation;
+      for (const [partId, object] of partObjects) {
+        object.rotation.z = getPartRotation(animationTracksRef.current, partId, time);
+      }
       render();
     }
 
@@ -365,6 +461,10 @@ export default function SceneComposer() {
     stageCanvas.addEventListener("pointercancel", handlePointerUp);
     stageCanvas.addEventListener("pointermove", handlePointerMove);
     stageCanvas.addEventListener("pointerleave", handlePointerLeave);
+    partRotationUpdateRef.current = (partId, rotation) => {
+      const object = partObjects.get(partId);
+      if (object) { object.rotation.z = rotation; render(); }
+    };
     cameraUpdateRef.current = updateCamera;
     timelineUpdateRef.current = updateTimeline;
     selectionRef.current = (partId) => { setSelectedPart(partId ?? "root"); highlightPart(partId); };
@@ -374,6 +474,7 @@ export default function SceneComposer() {
     resize();
 
     return () => {
+      treeAssetsCancelled = true;
       observer?.disconnect();
       window.removeEventListener("resize", resize);
       stageCanvas.removeEventListener("pointerdown", handlePointerDown);
@@ -385,6 +486,7 @@ export default function SceneComposer() {
       timelineUpdateRef.current = null;
       selectionRef.current = null;
       environmentUpdateRef.current = null;
+      partRotationUpdateRef.current = null;
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose();
@@ -403,7 +505,11 @@ export default function SceneComposer() {
   useEffect(() => {
     timelineUpdateRef.current?.(currentTime);
     if (canvasRef.current) canvasRef.current.dataset.timelineTime = String(currentTime);
-  }, [currentTime]);
+  }, [currentTime, animationTracks]);
+
+  useEffect(() => {
+    setRotationDegrees(getPartRotation(animationTracks, selectedPart, currentTime) * 180 / Math.PI);
+  }, [selectedPart, currentTime, animationTracks]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -429,6 +535,25 @@ export default function SceneComposer() {
     return () => window.cancelAnimationFrame(frameId);
   }, [isPlaying]);
 
+  function handleRotationChange(value: number) {
+    setRotationDegrees(value);
+    partRotationUpdateRef.current?.(selectedPart, value * Math.PI / 180);
+  }
+
+  function handleAddKeyframe() {
+    if (selectedPart === "root") return;
+    const next = setPartKeyframe(animationTracks, selectedPart, currentTime, rotationDegrees * Math.PI / 180);
+    setAnimationTracks(next);
+    onAnimationTracksChange?.(next);
+  }
+
+  function handleRemoveKeyframe() {
+    if (selectedPart === "root") return;
+    const next = removePartKeyframe(animationTracks, selectedPart, currentTime);
+    setAnimationTracks(next);
+    onAnimationTracksChange?.(next);
+  }
+
   function handlePlayPause() {
     if (isPlaying) {
       setIsPlaying(false);
@@ -449,7 +574,7 @@ export default function SceneComposer() {
     <section className="composer-panel" aria-label="Compositor de cena 2.5D">
       <div className="composer-heading">
         <div>
-          <p className="eyebrow">FASE 4 · PERSONAGEM E AMBIENTE</p>
+          <p className="eyebrow">FASE 5 · ANIMAÇÃO POR PARTES</p>
           <h2>Compositor 2.5D</h2>
           <p className="muted">Pré-visualização da cena com câmera ajustável e personagem animado pela timeline.</p>
         </div>
@@ -506,6 +631,36 @@ export default function SceneComposer() {
           </div>
         </div>
         <p className="timeline-hint">Arraste o controle para percorrer a cena ou reproduza para ver o personagem atravessar o cenário.</p>
+      </section>
+
+      <section className="keyframe-panel" aria-label="Animação por partes do personagem">
+        <div className="rig-heading">
+          <div><p className="eyebrow">ANIMAÇÃO POR PARTES</p><h3>Quadros-chave</h3></div>
+          <span className="rig-selected">{countPartKeyframes(animationTracks)} keyframes</span>
+        </div>
+        <div className="keyframe-editor">
+          <label className="depth-control">
+            <span className="control-label">{getCharacterPartLabel(selectedPart)} · rotação <strong>{Math.round(rotationDegrees)}°</strong></span>
+            <input type="range" min="-180" max="180" step="1" value={rotationDegrees} disabled={selectedPart === "root"} onChange={(event) => handleRotationChange(Number(event.target.value))} aria-label="Rotação da parte selecionada" />
+          </label>
+          <div className="keyframe-actions">
+            <button type="button" className="timeline-play" onClick={handleAddKeyframe} disabled={selectedPart === "root"}>＋ Marcar quadro em {formatTimelineTime(currentTime)}</button>
+            <button type="button" className="keyframe-delete" onClick={handleRemoveKeyframe} disabled={selectedPart === "root" || !(animationTracks[selectedPart] ?? []).some((frame) => Math.abs(frame.time - currentTime) < 0.001)}>Excluir quadro atual</button>
+          </div>
+        </div>
+        <div className="keyframe-tracks">
+          {CHARACTER_PARTS.filter((part) => part.id !== "root").map((part) => {
+            const frames = animationTracks[part.id] ?? [];
+            return <div className="keyframe-track" key={part.id}>
+              <button type="button" className={selectedPart === part.id ? "keyframe-track-name is-selected" : "keyframe-track-name"} onClick={() => setSelectedPart(part.id)}>{part.label}</button>
+              <div className="keyframe-track-lane" aria-label={`Trilha de ${part.label}, ${frames.length} quadros-chave`}>
+                {frames.map((frame) => <button key={frame.time} type="button" className="keyframe-diamond" style={{ left: `${(frame.time / DEFAULT_TIMELINE_DURATION) * 100}%` }} title={`${formatTimelineTime(frame.time)} · ${Math.round(frame.rotation * 180 / Math.PI)} graus`} aria-label={`Selecionar quadro em ${formatTimelineTime(frame.time)}`} onClick={() => handleScrub(frame.time)} />)}
+                <span className="timeline-playhead" style={{ left: `${(currentTime / DEFAULT_TIMELINE_DURATION) * 100}%` }} />
+              </div>
+            </div>;
+          })}
+        </div>
+        <p className="timeline-hint">Selecione uma parte, ajuste a rotação e marque um quadro. Ao criar outro quadro em um tempo diferente, a rotação é interpolada suavemente durante a reprodução.</p>
       </section>
 
       <section className="rig-panel" aria-label="Hierarquia do personagem">
