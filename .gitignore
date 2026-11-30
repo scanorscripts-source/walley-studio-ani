@@ -6,4 +6,7 @@ coverage/
 !.env.example
 .DS_Store
 *.log
-\n# Cloudflare Worker local secrets\nworker/.dev.vars\nworker/.env\n
+
+# Cloudflare Worker local secrets
+worker/.dev.vars
+worker/.env
