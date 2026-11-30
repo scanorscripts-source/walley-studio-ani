@@ -185,8 +185,6 @@ export default function App() {
             <span className="project-count">{projects.length} {projects.length === 1 ? "projeto" : "projetos"}</span>
           </div>
 
-          <ApiConnections />
-
           {error && <p className="error-message" role="alert">{error}</p>}
           {loading ? (
             <div className="empty-state">Carregando seus projetos...</div>
@@ -216,6 +214,8 @@ export default function App() {
               ))}
             </div>
           )}
+
+          <ApiConnections />
         </section>
       )}
 
