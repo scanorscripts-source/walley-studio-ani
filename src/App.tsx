@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import SceneComposer from "./features/compositor/SceneComposer";
+import ApiConnections from "./features/integrations/ApiConnections";
 import {
   createProject,
   listProjects,
@@ -112,7 +113,7 @@ export default function App() {
           <span className="brand-mark">W</span>
           <span>Walley Studio <strong>Ani</strong></span>
         </a>
-        <span className="phase-label">PRÉ-ALFA · FASE 5</span>
+        <span className="phase-label">PRÉ-ALFA · FASE 6</span>
       </header>
 
       {activeProject ? (
@@ -213,6 +214,8 @@ export default function App() {
               ))}
             </div>
           )}
+
+          <ApiConnections />
         </section>
       )}
 

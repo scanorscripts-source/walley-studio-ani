@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work/phase-5-keyframes
+      - work/phase-6-environments
   workflow_dispatch:
 
 permissions:
