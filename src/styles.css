@@ -483,3 +483,39 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
 }
 .scene-picker option { color: #eef3ff; background: #111c2e; }
 .scene-picker:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+
+/* Phase 6 — API integrations area */
+.api-panel {
+  margin-top: 30px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid rgba(107, 217, 232, .2);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(20, 36, 54, .94), rgba(13, 23, 39, .98));
+}
+.api-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:18px; }
+.api-heading .eyebrow { margin-bottom:6px; }
+.api-heading h2 { margin:0 0 6px; font-size:21px; }
+.api-heading .muted { margin:0; font-size:12px; }
+.api-count { flex:0 0 auto; padding:7px 9px; border:1px solid rgba(107,217,232,.25); border-radius:8px; color:var(--cyan); font-size:10px; }
+.api-form { display:grid; grid-template-columns:1fr; gap:0; max-width:650px; }
+.api-form .field-label { margin-top:14px; }
+.api-form .text-input { min-height:44px; }
+.api-key-row { display:flex; gap:8px; }
+.api-key-row .text-input { min-width:0; flex:1; }
+.api-secondary-button { padding:0 13px; border:1px solid var(--line); border-radius:10px; color:#cbd6eb; background:#18263b; font-size:11px; }
+.api-submit { justify-self:start; margin-top:16px; }
+.api-notice { margin:12px 0 0; color:var(--cyan); font-size:11px; line-height:1.5; }
+.api-list { display:grid; gap:8px; margin-top:18px; }
+.api-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid var(--line); border-radius:10px; background:rgba(9,17,30,.55); }
+.api-item-copy { display:grid; min-width:0; gap:4px; }
+.api-item-copy strong { color:#edf4ff; font-size:12px; }
+.api-item-copy span { overflow-wrap:anywhere; color:#aab8cf; font-size:10px; }
+.api-item-copy small { color:#7e91aa; font-size:9px; }
+.api-empty { margin-top:16px; padding:15px; border:1px dashed rgba(177,196,230,.2); border-radius:10px; color:#8292ad; font-size:11px; text-align:center; }
+.api-security-note { max-width:780px; margin:16px 0 0; color:#8292ad; font-size:10px; line-height:1.6; }
+@media(max-width:540px) {
+ .api-heading { flex-direction:column; }
+ .api-key-row { align-items:stretch; }
+ .api-item { align-items:flex-start; }
+}
